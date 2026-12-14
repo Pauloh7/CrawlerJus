@@ -9,6 +9,7 @@ from typing import Optional, Tuple
 
 import httpx
 from curl_cffi.requests import AsyncSession
+from curl_cffi.requests.exceptions import Timeout as CurlTimeout
 from tenacity import (
     retry,
     stop_after_attempt,
@@ -244,7 +245,9 @@ class Crawler:
         max_attempts = 4
         last_error: str | None = None
         rate_limit_hits = 0
-        timeout = httpx.Timeout(connect=10.0, read=20.0, write=10.0, pool=10.0)
+        # curl_cffi só aplica timeout em float ou tupla (connect, read); um
+        # httpx.Timeout seria ignorado e a requisição ficaria sem limite.
+        timeout = (10.0, 20.0)
         timeout_hits = 0
         resp = None
         for attempt in range(max_attempts):
@@ -336,7 +339,7 @@ class Crawler:
                 status = getattr(resp, "status_code", None)
                 logger.warning(f"Upstream 4xx TJRS | status={status} | detail={e}")
                 raise
-            except httpx.TimeoutException:
+            except (CurlTimeout, httpx.TimeoutException):
                 timeout_hits += 1
                 last_error = "Timeout consultando TJRS"
                 await self.sleep_backoff(attempt, base=2, cap=5)
