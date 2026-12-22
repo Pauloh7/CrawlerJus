@@ -14,12 +14,12 @@ class FailingSearchService:
         force_refresh: bool = False,
     ):
         raise TJRSUpstreamError(
-            "TJRS indisponível para teste"
+            "TJRS unavailable for this test"
         )
 
 
 @pytest.mark.asyncio
-async def test_eval_nao_deve_inventar_dados_quando_upstream_falha():
+async def test_eval_does_not_invent_data_when_upstream_fails():
     graph = create_legal_graph(
         service=FailingSearchService(),
         checkpointer=InMemorySaver(),

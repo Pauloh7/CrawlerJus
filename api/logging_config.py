@@ -28,7 +28,7 @@ STANDARD_LOG_RECORD_ATTRIBUTES = {
 
 
 class JsonFormatter(logging.Formatter):
-    """Formata logs da aplicação como JSON."""
+    """Formats application logs as JSON."""
 
     def format(self, record: logging.LogRecord) -> str:
         log_data = {
@@ -55,7 +55,7 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging() -> None:
-    """Configura logging estruturado para a aplicação."""
+    """Configures structured logging for the application."""
 
     handler = logging.StreamHandler()
     handler.setFormatter(JsonFormatter())

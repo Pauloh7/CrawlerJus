@@ -47,7 +47,7 @@ class FakeModelWithTools:
 
 
 @pytest.mark.asyncio
-async def test_legal_graph_deve_executar_fluxo_completo():
+async def test_legal_graph_runs_full_flow():
     service = FakeSearchService()
 
     model = FakeModelWithTools(
@@ -122,7 +122,7 @@ async def test_legal_graph_deve_executar_fluxo_completo():
     )
 
 @pytest.mark.asyncio
-async def test_legal_graph_deve_finalizar_sem_tool_call():
+async def test_legal_graph_ends_without_tool_call():
     service = FakeSearchService()
 
     model = FakeModelWithTools(
@@ -151,7 +151,7 @@ async def test_legal_graph_deve_finalizar_sem_tool_call():
                 }
             ]
         },
-        config={"configurable": {"thread_id": "test-sem-tool"}},
+        config={"configurable": {"thread_id": "test-without-tool"}},
     )
 
     assert service.calls == []
@@ -167,12 +167,12 @@ async def test_legal_graph_deve_finalizar_sem_tool_call():
 
 
 @pytest.mark.asyncio
-async def test_legal_graph_deve_reutilizar_cache_do_checkpoint():
+async def test_legal_graph_reuses_checkpoint_cache():
     service = FakeSearchService()
 
     model = FakeModelWithTools(
         responses=[
-            # 1ª execução - agent pede a tool
+            # 1st run - the agent asks for the tool
             AIMessage(
                 content="",
                 tool_calls=[
@@ -186,10 +186,10 @@ async def test_legal_graph_deve_reutilizar_cache_do_checkpoint():
                     }
                 ],
             ),
-            # 1ª execução - resposta final
+            # 1st run - final answer
             AIMessage(content=("A classe é " "CUMPRIMENTO DE SENTENÇA.")),
-            # 2ª execução - agent pede
-            # a mesma tool novamente
+            # 2nd run - the agent asks
+            # for the same tool again
             AIMessage(
                 content="",
                 tool_calls=[
@@ -203,7 +203,7 @@ async def test_legal_graph_deve_reutilizar_cache_do_checkpoint():
                     }
                 ],
             ),
-            # 2ª execução - resposta final
+            # 2nd run - final answer
             AIMessage(content=("A parte exequente é UNIFERTIL.")),
         ]
     )
@@ -219,7 +219,7 @@ async def test_legal_graph_deve_reutilizar_cache_do_checkpoint():
     config = {"configurable": {"thread_id": "test-cache-1"}}
 
     # -------------------------
-    # PRIMEIRA EXECUÇÃO
+    # FIRST RUN
     # -------------------------
 
     result1 = await graph.ainvoke(
@@ -234,7 +234,7 @@ async def test_legal_graph_deve_reutilizar_cache_do_checkpoint():
         config=config,
     )
 
-    # Houve consulta externa
+    # The court was queried
     assert service.calls == [NPU]
 
     assert result1["external_calls_count"] == 1
@@ -242,7 +242,7 @@ async def test_legal_graph_deve_reutilizar_cache_do_checkpoint():
     assert result1["cache_hits"] == 0
 
     # -------------------------
-    # SEGUNDA EXECUÇÃO
+    # SECOND RUN
     # -------------------------
 
     result2 = await graph.ainvoke(
@@ -257,38 +257,38 @@ async def test_legal_graph_deve_reutilizar_cache_do_checkpoint():
         config=config,
     )
 
-    # IMPORTANTE:
-    # ainda deve existir apenas UMA
-    # chamada ao FakeSearchService.
+    # IMPORTANT:
+    # there must still be only ONE
+    # call to FakeSearchService.
     assert service.calls == [NPU]
 
-    # O modelo pediu tool pela segunda vez
+    # The model asked for the tool a second time
     assert result2["tool_calls_count"] == 2
 
-    # Mas chamada externa continua em 1
+    # But external calls stay at 1
     assert result2["external_calls_count"] == 1
 
-    # O segundo acesso foi atendido pelo cache
+    # The second access was served by the cache
     assert result2["cache_hits"] == 1
 
-    # O NPU continuou persistido
+    # The NPU is still persisted
     assert result2["npu"] == NPU
 
-    # O dado do processo também continua no state
+    # The case data is still in the state too
     assert result2["process_data"]["classeCNJ"] == "CUMPRIMENTO DE SENTENÇA"
 
-    # Resposta final da segunda execução
+    # Final answer of the second run
     assert result2["messages"][-1].content == "A parte exequente é UNIFERTIL."
 
 
 @pytest.mark.asyncio
-async def test_legal_graph_deve_trocar_npu_na_mesma_thread():
+async def test_legal_graph_switches_npu_in_same_thread():
     service = FakeSearchService()
 
     model = FakeModelWithTools(
         responses=[
-            # Primeira pergunta:
-            # consulta NPU original
+            # First question:
+            # queries the original NPU
             AIMessage(
                 content="",
                 tool_calls=[
@@ -303,8 +303,8 @@ async def test_legal_graph_deve_trocar_npu_na_mesma_thread():
                 ],
             ),
             AIMessage(content="Primeiro processo consultado."),
-            # Segunda pergunta:
-            # usuário informa explicitamente outro NPU
+            # Second question:
+            # the user explicitly gives another NPU
             AIMessage(
                 content="",
                 tool_calls=[
@@ -328,9 +328,9 @@ async def test_legal_graph_deve_trocar_npu_na_mesma_thread():
         model=model,
     )
 
-    config = {"configurable": {"thread_id": "test-troca-npu"}}
+    config = {"configurable": {"thread_id": "test-npu-switch"}}
 
-    # Primeira consulta
+    # First query
     result1 = await graph.ainvoke(
         {
             "messages": [
@@ -346,8 +346,8 @@ async def test_legal_graph_deve_trocar_npu_na_mesma_thread():
     assert result1["npu"] == NPU
     assert service.calls == [NPU]
 
-    # Segunda consulta, MESMA THREAD,
-    # mas NPU explicitamente diferente.
+    # Second query, SAME THREAD,
+    # but an explicitly different NPU.
     result2 = await graph.ainvoke(
         {
             "messages": [
@@ -360,11 +360,11 @@ async def test_legal_graph_deve_trocar_npu_na_mesma_thread():
         config=config,
     )
 
-    # O novo NPU precisa substituir o anterior.
+    # The new NPU must replace the previous one.
     assert result2["npu"] == NPU_2
 
-    # Como é outro processo, não pode usar
-    # process_data do primeiro como cache.
+    # Since it is another case, the first one's
+    # process_data must not be used as cache.
     assert service.calls == [
         NPU,
         NPU_2,
@@ -372,25 +372,25 @@ async def test_legal_graph_deve_trocar_npu_na_mesma_thread():
 
     assert result2["tool_calls_count"] == 2
 
-    # Foram necessárias duas consultas externas:
-    # uma para cada processo.
+    # Two external queries were needed:
+    # one per case.
     assert result2["external_calls_count"] == 2
 
-    # Não houve cache hit.
+    # There was no cache hit.
     assert result2["cache_hits"] == 0
 
     assert result2["messages"][-1].content == "Segundo processo consultado."
 
 
 @pytest.mark.asyncio
-async def test_legal_graph_npu_invalido_nao_deve_chamar_service():
+async def test_legal_graph_invalid_npu_does_not_call_service():
     service = FakeSearchService()
 
     invalid_npu = "123"
 
     model = FakeModelWithTools(
         responses=[
-            # O modelo pede a tool com NPU inválido.
+            # The model asks for the tool with an invalid NPU.
             AIMessage(
                 content="",
                 tool_calls=[
@@ -404,8 +404,8 @@ async def test_legal_graph_npu_invalido_nao_deve_chamar_service():
                     }
                 ],
             ),
-            # Depois que search_process retorna
-            # ToolMessage de erro, o agent responde.
+            # After search_process returns
+            # an error ToolMessage, the agent answers.
             AIMessage(content=("O número do processo informado " "é inválido.")),
         ]
     )
@@ -425,20 +425,20 @@ async def test_legal_graph_npu_invalido_nao_deve_chamar_service():
                 }
             ]
         },
-        config={"configurable": {"thread_id": "test-npu-invalido"}},
+        config={"configurable": {"thread_id": "test-invalid-npu"}},
     )
 
-    # O SearchService nunca pode ser chamado.
+    # SearchService must never be called.
     assert service.calls == []
 
     assert result["error_type"] == "INVALID_NPU"
 
-    assert result["error"] == "NPU inválido: 123"
+    assert result["error"] == "Invalid NPU: 123"
 
-    # O modelo solicitou a tool.
+    # The model asked for the tool.
     assert result["tool_calls_count"] == 1
 
-    # Mas não houve chamada externa.
+    # But there was no external call.
     assert (
         result.get(
             "external_calls_count",
@@ -455,9 +455,9 @@ async def test_legal_graph_npu_invalido_nao_deve_chamar_service():
         == 0
     )
 
-    # Houve duas chamadas ao modelo:
+    # The model was called twice:
     # 1. tool call
-    # 2. resposta após receber o erro
+    # 2. answer after receiving the error
     assert result["llm_calls"] == 2
 
     assert result["messages"][-1].content == (

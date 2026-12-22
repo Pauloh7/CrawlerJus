@@ -8,7 +8,7 @@ from tests.evals.cases import NPU
 
 MULTITURN_CASES = [
     {
-        "id": "classe_depois_partes",
+        "id": "class_then_parties",
         "turns": [
             {
                 "question": (

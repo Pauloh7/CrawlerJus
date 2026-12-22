@@ -8,20 +8,20 @@ from crawler_jus.services.search_service import SearchService
 NPU = "5001646-66.2026.8.21.0008"
 
 
-class FakeCrawlerSemProcesso:
+class FakeCrawlerWithoutProcess:
     async def request_page(
         self,
         url: str,
     ) -> str:
         return json.dumps({"data": []})
 
-    def extract_basic_data_partes(
+    def extract_basic_data_and_parties(
         self,
         text: str,
     ) -> dict:
         return {}
 
-    def extract_movimentos(
+    def extract_movements(
         self,
         text: str,
     ) -> list:
@@ -29,10 +29,10 @@ class FakeCrawlerSemProcesso:
 
 
 @pytest.mark.asyncio
-async def test_search_service_deve_lancar_process_not_found(
+async def test_search_service_raises_process_not_found(
     monkeypatch,
 ):
-    crawler = FakeCrawlerSemProcesso()
+    crawler = FakeCrawlerWithoutProcess()
 
     service = SearchService(crawler)
 

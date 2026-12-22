@@ -13,14 +13,14 @@ async def tjrs_exception_handler(
     request: Request,
     exc: TJRSBaseError,
 ):
-    """Converte erros conhecidos do TJRS em respostas HTTP padronizadas.
-    
+    """Converts known TJRS errors into standard HTTP responses.
+
     Args:
-        request (Request): Requisição que originou o erro.
-        exc (TJRSBaseError): Exceção conhecida da aplicação.
-    
+        request (Request): Request that caused the error.
+        exc (TJRSBaseError): Known application exception.
+
     Returns:
-        JSONResponse: Resposta com status e detalhes definidos pela exceção.
+        JSONResponse: Response with the status and details set by the exception.
     """
     request_id = request_id_context.get()
 
@@ -48,14 +48,14 @@ async def generic_exception_handler(
     request: Request,
     exc: Exception,
 ):
-    """Trata exceções inesperadas sem expor detalhes internos ao cliente.
-    
+    """Handles unexpected exceptions without exposing internal details to the client.
+
     Args:
-        request (Request): Requisição que originou o erro.
-        exc (Exception): Exceção não tratada por handlers específicos.
-    
+        request (Request): Request that caused the error.
+        exc (Exception): Exception not handled by a specific handler.
+
     Returns:
-        JSONResponse: Resposta HTTP 500 com mensagem genérica.
+        JSONResponse: HTTP 500 response with a generic message.
     """
     request_id = request_id_context.get()
 
@@ -72,7 +72,7 @@ async def generic_exception_handler(
         status_code=500,
         content={
             "error": "INTERNAL_SERVER_ERROR",
-            "detail": "Erro interno inesperado",
+            "detail": "Unexpected internal error",
             "request_id": request_id,
         },
     )

@@ -23,13 +23,13 @@ from legal_ai.tools import create_process_tools
 async def prepare_context_node(
     state: AgentState,
 ):
-    """Adapta prepare_context para a assinatura de node esperada pelo LangGraph.
+    """Adapts prepare_context to the node signature expected by LangGraph.
 
     Args:
-        state (AgentState): Estado atual do grafo.
+        state (AgentState): Current graph state.
 
     Returns:
-        dict: Atualização produzida pelo node de preparação de contexto.
+        dict: Update produced by the context preparation node.
     """
     return await prepare_context(state)
 
@@ -39,17 +39,17 @@ def create_legal_graph(
     checkpointer,
     model=None,
 ):
-    """Cria e compila o workflow LangGraph do assistente jurídico.
+    """Creates and compiles the LangGraph workflow of the legal assistant.
 
-    Configura modelo, ferramentas, nodes, roteamento condicional e checkpoint de persistência.
+    Sets up the model, tools, nodes, conditional routing and the persistence checkpoint.
 
     Args:
-        service (SearchService): Serviço usado pelas ferramentas processuais.
-        checkpointer: Implementação de checkpoint usada para persistir o estado por thread.
-        model: Modelo opcional injetado no grafo. Quando omitido, usa ChatOllama com Qwen.
+        service (SearchService): Service used by the case tools.
+        checkpointer: Checkpoint implementation that persists the state per thread.
+        model: Optional model injected into the graph. Uses ChatOllama with Qwen when omitted.
 
     Returns:
-        Grafo LangGraph compilado e pronto para execução.
+        Compiled LangGraph graph, ready to run.
     """
     tools = create_process_tools(service)
 
@@ -76,13 +76,13 @@ def create_legal_graph(
     async def agent_node(
         state: AgentState,
     ):
-        """Adapta a chamada do modelo para a assinatura de node do LangGraph.
+        """Adapts the model call to the LangGraph node signature.
 
         Args:
-            state (AgentState): Estado atual do grafo.
+            state (AgentState): Current graph state.
 
         Returns:
-            dict: Atualização produzida pela chamada ao modelo.
+            dict: Update produced by the model call.
         """
         return await call_model(
             state,
@@ -92,13 +92,13 @@ def create_legal_graph(
     async def search_process_node(
         state: AgentState,
     ):
-        """Adapta search_process para a assinatura de node do LangGraph.
+        """Adapts search_process to the LangGraph node signature.
 
         Args:
-            state (AgentState): Estado atual do grafo.
+            state (AgentState): Current graph state.
 
         Returns:
-            dict: Atualização produzida pela execução da ferramenta de consulta.
+            dict: Update produced by the search tool.
         """
         return await search_process(
             state,

@@ -10,75 +10,84 @@ logger = logging.getLogger()
 
 
 def remove_blank_space(txt: str) -> str:
-    """Função que remove espaços de um texto
+    """Collapses repeated whitespace into single spaces.
+
     Args:
-    txt (str): Texto que se quer remover espaços
+        txt (str): Text to clean.
+
     Returns:
-        array (str): Texto com espaços removidos
+        str: Text without extra whitespace.
     """
     array = txt.split()
     return " ".join(array).strip()
 
 
-def remove_special_characters(texto: str) -> str:
-    """Função que remove caracteres especiais
+def remove_special_characters(text: str) -> str:
+    """Removes special characters from a text.
+
     Args:
-    texto (str): Texto que se quer remover caracteres especiais
+        text (str): Text to clean.
+
     Returns:
-        texto_corrigido (str): Texto com caracteres especiais removidos
+        str: Text without special characters.
     """
-    texto_corrigido = texto
-    texto_corrigido = re.sub(
-        r"[\\\/,;<>\.\?\/\!\*\-\+\_\=\@\#%:\(\)" "]+", "", texto_corrigido
+    cleaned_text = text
+    cleaned_text = re.sub(
+        r"[\\\/,;<>\.\?\/\!\*\-\+\_\=\@\#%:\(\)" "]+", "", cleaned_text
     )
-    texto_corrigido = re.sub(r"\(\)", "", texto_corrigido)
-    texto_corrigido = re.sub(r"\s{2,}", " ", texto_corrigido)
-    texto_corrigido = re.sub(r"^\s+", "", texto_corrigido)
-    texto_corrigido = re.sub(r"\s+$", "", texto_corrigido)
-    return texto_corrigido
+    cleaned_text = re.sub(r"\(\)", "", cleaned_text)
+    cleaned_text = re.sub(r"\s{2,}", " ", cleaned_text)
+    cleaned_text = re.sub(r"^\s+", "", cleaned_text)
+    cleaned_text = re.sub(r"\s+$", "", cleaned_text)
+    return cleaned_text
 
 
-def extract_comarca(npu: str) -> str:
-    """Função que extrai comarca do NPU(número de processo unificado)
+def extract_district_code(npu: str) -> str:
+    """Extracts the judicial district code from the NPU (unified case number).
+
     Args:
-    npu (str): Npu(número de processo unificado) para extrair comarca
+        npu (str): Case number.
+
     Returns:
-        comarca (str): comarca extraida
+        str: District code (comarca), without leading zeros.
     """
-    # Zeros a esquerda são removidos pois a requisição exige
-    comarca = str(int(npu[-4:]))
+    # The court's API requires the code without leading zeros
+    district_code = str(int(npu[-4:]))
 
-    return comarca
+    return district_code
 
 
-def build_url_processo(npu: str, comarca: str) -> str:
-    """Função que cria url de acesso aos dados basicos e partes
+def build_process_url(npu: str, district_code: str) -> str:
+    """Builds the URL of the basic data and parties.
+
     Args:
-    npu (str): Npu(número de processo unificado) para extrair dados
-    comarca (str): Comarca do precesso
+        npu (str): Case number.
+        district_code (str): Code of the case's judicial district.
+
     Returns:
-        url (str): Url pronta
+        str: URL ready to be requested.
     """
-    return f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaProcesso?numeroProcesso={npu}&codComarca={comarca}"
+    return f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaProcesso?numeroProcesso={npu}&codComarca={district_code}"
 
 
-def build_url_movimento(npu: str, comarca: str) -> str:
-    """Função que cria url de acesso aos movimentos do processo
+def build_movements_url(npu: str, district_code: str) -> str:
+    """Builds the URL of the case movements.
+
     Args:
-    npu (str): Npu(número de processo unificado) para extrair dados
-    comarca (str): Comarca do precesso
+        npu (str): Case number.
+        district_code (str): Code of the case's judicial district.
+
     Returns:
-        url (str): Url pronta
+        str: URL ready to be requested.
     """
-    return f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaMovimentacao?numeroProcesso={npu}&codComarca={comarca}"
+    return f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaMovimentacao?numeroProcesso={npu}&codComarca={district_code}"
 
 
 async def find_main_js() -> str:
-    """
-    Função que descobre nome do arquivo main_js do tribunal
-    Args:
+    """Finds the current main.js file of the court's site.
+
     Returns:
-    full_url (str): retorna url completa do main_js
+        str: Full URL of main.js, or None when the page does not reference it.
     """
 
     url_base = "https://consulta.tjrs.jus.br/consulta-processual/"
@@ -87,12 +96,12 @@ async def find_main_js() -> str:
         html = response.text
     soup = BeautifulSoup(html, "html.parser")
 
-    # Busca todos os scripts e filtra pelo que começa com 'main.'
+    # Look for the bundle whose path contains 'main.'
     scripts = [script["src"] for script in soup.find_all("script", src=True)]
     main_script_url = next((s for s in scripts if "main." in s), None)
 
     if main_script_url:
-        # Se o caminho for relativo, concatena com a base
+        # Relative paths are joined to the base URL
         full_url = (
             main_script_url
             if main_script_url.startswith("http")
@@ -102,11 +111,14 @@ async def find_main_js() -> str:
 
 
 async def find_obfuscate_and_extract_big_int() -> tuple:
-    """
-    Função que encontra metodo de obfuscação do secrete e extrai numeros base do calculo
-    Args:
+    """Finds the obfuscation function in main.js and extracts its two constants.
+
     Returns:
-    big_ints (tuple): Tupla com os dois numeros do calculo
+        list[str]: Arguments of the BigInt() calls, in the order they appear.
+
+    Raises:
+        Exception: The function was not found.
+        TJRSUpstreamError: The function has fewer than two constants.
     """
 
     main_js_url = await find_main_js()
@@ -120,91 +132,91 @@ async def find_obfuscate_and_extract_big_int() -> tuple:
         js_code,
     )
     if not match:
-        raise Exception("Função obfuscation não encontrada")
+        raise Exception("obfuscation function not found")
     obfuscate_code = match.group(0)
 
     big_ints = re.findall(r"BigInt\s*\(\s*(\d+)\s*\)", obfuscate_code)
     if len(big_ints) < 2:
         logger.error(
-            f"Falha Crítica: A estrutura do JS mudou. Encontrados apenas {len(big_ints)} BigInts."
+            f"Critical: the JS structure changed. Found only {len(big_ints)} BigInt constants."
         )
         raise TJRSUpstreamError(
-            "A lógica de ofuscação do Tribunal mudou e o scraper precisa de atualização manual."
+            "The court's obfuscation logic changed and the scraper needs a manual update."
         )
 
     return big_ints
 
 
 def normalize_npu_to_20_digits(npu: str) -> str:
-    """
-    Aceita NPU com ou sem pontuação e com sequencial sem zeros à esquerda.
-    Retorna string com 20 dígitos (padrão CNJ).
+    """Accepts an NPU with or without punctuation, even without the leading zeros of
+    the sequence number.
+
+    Returns a string with 20 digits (CNJ standard).
     """
     if not isinstance(npu, str):
-        raise ValueError("NPU deve ser string")
+        raise ValueError("NPU must be a string")
 
     digits = re.sub(r"\D+", "", npu)
 
-    # Se já veio completo, ok
+    # Already complete
     if len(digits) == 20:
         return digits
 
-    # Se veio no formato pontuado, tentamos extrair os blocos
+    # Punctuated format: split it into its blocks
 
     m = re.match(r"^\s*(\d{1,7})-(\d{2})\.(\d{4})\.(\d)\.(\d{2})\.(\d{4})\s*$", npu)
     if m:
-        seq, dv, ano, j, tr, oooo = m.groups()
-        seq = seq.zfill(7)  # ✅ completa com zeros à esquerda
-        return f"{seq}{dv}{ano}{j}{tr}{oooo}"
+        seq, check_digits, year, branch, court, origin_unit = m.groups()
+        seq = seq.zfill(7)  # pad with leading zeros
+        return f"{seq}{check_digits}{year}{branch}{court}{origin_unit}"
 
-    # Caso venha só dígitos mas faltando zeros no começo do sequencial
-    # (ex: 19 dígitos ou menos) → completa à esquerda até 20
+    # Digits only, but missing the leading zeros of the sequence number
+    # (19 digits or fewer): pad on the left up to 20
     if len(digits) < 20:
         return digits.zfill(20)
 
-    raise ValueError("NPU inválido (tamanho inesperado)")
+    raise ValueError("Invalid NPU (unexpected length)")
 
 
-def calc_digito_verificador(digits: str) -> str:
-    """
-    Algoritmo CNJ (mod 97):
-    - pegue 20 dígitos
-    - monte: NNNNNNN + AAAAJTROOOO + "00" (substitui o DV por 00 no final)
-    - DV = 98 - (base % 97)
+def calculate_check_digits(digits: str) -> str:
+    """CNJ algorithm (mod 97):
+    - take the 20 digits
+    - build NNNNNNN + YYYYJTROOOO + "00" (drops the check digits, appends 00)
+    - check digits = 98 - (base % 97)
     """
     base = digits[:7] + digits[9:] + "00"
-    digito_verificador = 98 - (int(base) % 97)
-    return f"{digito_verificador:02d}"
+    check_digits = 98 - (int(base) % 97)
+    return f"{check_digits:02d}"
 
 
 def format_cnj(digits: str) -> str:
-    # npu = 20 dígitos
-    """Formata uma sequência de 20 dígitos no padrão CNJ.
-    
+    # expects exactly 20 digits
+    """Formats a sequence of 20 digits in the CNJ standard.
+
     Args:
-        digits (str): NPU contendo exatamente 20 dígitos.
-    
+        digits (str): NPU with exactly 20 digits.
+
     Returns:
-        str: NPU formatado no padrão NNNNNNN-DD.AAAA.J.TR.OOOO.
+        str: NPU in the format NNNNNNN-DD.YYYY.J.TR.OOOO.
     """
     return f"{digits[:7]}-{digits[7:9]}.{digits[9:13]}.{digits[13]}.{digits[14:16]}.{digits[16:20]}"
 
 
-def valida_npu(npu: str) -> bool:
-    """Valida o dígito verificador de um NPU no padrão CNJ.
-    
+def is_valid_npu(npu: str) -> bool:
+    """Validates the check digits of an NPU in the CNJ standard.
+
     Args:
-        npu (str): Número do processo com ou sem pontuação.
-    
+        npu (str): Case number, with or without punctuation.
+
     Returns:
-        bool: True quando o NPU possui 20 dígitos e dígito verificador válido.
+        bool: True when the NPU has 20 digits and valid check digits.
     """
     digits = "".join(char for char in npu if char.isdigit())
 
     if len(digits) != 20:
         return False
 
-    dv_informado = digits[7:9]
-    dv_calculado = calc_digito_verificador(digits)
+    given_check_digits = digits[7:9]
+    expected_check_digits = calculate_check_digits(digits)
 
-    return dv_informado == dv_calculado
+    return given_check_digits == expected_check_digits

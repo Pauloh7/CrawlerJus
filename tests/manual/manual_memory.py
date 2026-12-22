@@ -13,9 +13,9 @@ async def main():
 
         graph = create_legal_graph(service)
 
-        config = {"configurable": {"thread_id": "teste-1"}}
+        config = {"configurable": {"thread_id": "test-1"}}
 
-        print("\nPRIMEIRA PERGUNTA")
+        print("\nFIRST QUESTION")
 
         result1 = await graph.ainvoke(
             {
@@ -35,14 +35,14 @@ async def main():
 
         print(result1["messages"][-1].content)
 
-        print("\nSTATE APÓS PRIMEIRA PERGUNTA")
+        print("\nSTATE AFTER THE FIRST QUESTION")
         print("NPU:", result1.get("npu"))
         print("LLM calls:", result1.get("llm_calls"))
         print("Tool calls:", result1.get("tool_calls_count"))
         print("TJRS calls:", result1.get("external_calls_count"))
         print("Cache hits:", result1.get("cache_hits"))
 
-        print("\nSEGUNDA PERGUNTA")
+        print("\nSECOND QUESTION")
 
         result2 = await graph.ainvoke(
             {
@@ -58,7 +58,7 @@ async def main():
 
         print(result2["messages"][-1].content)
 
-        print("\nSTATE APÓS SEGUNDA PERGUNTA")
+        print("\nSTATE AFTER THE SECOND QUESTION")
         print("NPU:", result2.get("npu"))
         print("LLM calls:", result2.get("llm_calls"))
         print("Tool calls:", result2.get("tool_calls_count"))

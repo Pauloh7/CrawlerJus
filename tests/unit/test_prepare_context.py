@@ -7,7 +7,7 @@ from legal_ai.nodes import prepare_context
 
 
 @pytest.mark.asyncio
-async def test_prepare_context_deve_selecionar_classe():
+async def test_prepare_context_selects_class():
     state = {
         "messages": [HumanMessage(content="Qual é a classe do processo?")],
         "process_data": {
@@ -30,7 +30,7 @@ async def test_prepare_context_deve_selecionar_classe():
 
 
 @pytest.mark.asyncio
-async def test_prepare_context_partes_nao_deve_incluir_movimentos():
+async def test_prepare_context_parties_excludes_movements():
     state = {
         "messages": [HumanMessage(content="Quais são as partes do processo?")],
         "process_data": {
@@ -61,8 +61,8 @@ async def test_prepare_context_partes_nao_deve_incluir_movimentos():
 
 
 @pytest.mark.asyncio
-async def test_prepare_context_movimentos_deve_limitar_quantidade():
-    movimentos = [
+async def test_prepare_context_limits_number_of_movements():
+    movements = [
         {
             "data": f"0{i}/08/2026",
             "descricao": f"Movimento {i}",
@@ -76,7 +76,7 @@ async def test_prepare_context_movimentos_deve_limitar_quantidade():
             "numeroProcesso": "5001646-66.2026.8.21.0008",
             "classeCNJ": "CUMPRIMENTO DE SENTENÇA",
             "partes": [],
-            "movimentos": movimentos,
+            "movimentos": movements,
         },
     }
 
@@ -91,7 +91,7 @@ async def test_prepare_context_movimentos_deve_limitar_quantidade():
 
 
 @pytest.mark.asyncio
-async def test_prepare_context_geral_deve_manter_process_data():
+async def test_prepare_context_general_keeps_process_data():
     process_data = {
         "numeroProcesso": "5001646-66.2026.8.21.0008",
         "classeCNJ": "CUMPRIMENTO DE SENTENÇA",
@@ -114,7 +114,7 @@ async def test_prepare_context_geral_deve_manter_process_data():
 
 
 @pytest.mark.asyncio
-async def test_prepare_context_deve_reduzir_tamanho_do_contexto():
+async def test_prepare_context_reduces_context_size():
     process_data = {
         "numeroProcesso": "5001646-66.2026.8.21.0008",
         "classeCNJ": "CUMPRIMENTO DE SENTENÇA",

@@ -1,7 +1,7 @@
 from crawler_jus.util import (
-    build_url_movimento,
-    build_url_processo,
-    extract_comarca,
+    build_movements_url,
+    build_process_url,
+    extract_district_code,
     remove_special_characters,
 )
 
@@ -12,18 +12,18 @@ def test_remove_special_characters():
     )
 
 
-def test_extract_comarca():
-    assert extract_comarca("50016466620268210008") == "8"
+def test_extract_district_code():
+    assert extract_district_code("50016466620268210008") == "8"
 
 
 def test_build_urls():
     npu = "50016466620268210008"
-    comarca = "8"
+    district_code = "8"
     assert (
-        f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaProcesso?numeroProcesso={npu}&codComarca={comarca}"
-        in build_url_processo(npu, comarca)
+        f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaProcesso?numeroProcesso={npu}&codComarca={district_code}"
+        in build_process_url(npu, district_code)
     )
     assert (
-        f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaMovimentacao?numeroProcesso={npu}&codComarca={comarca}"
-        in build_url_movimento(npu, comarca)
+        f"https://consulta-processual-service.tjrs.jus.br/api/consulta-service/v1/consultaMovimentacao?numeroProcesso={npu}&codComarca={district_code}"
+        in build_movements_url(npu, district_code)
     )

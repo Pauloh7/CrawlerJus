@@ -2,12 +2,12 @@ from enum import Enum
 
 
 class HealthStatus(str, Enum):
-    """Estados possíveis retornados pelo endpoint de healthcheck.
-    
+    """Possible states returned by the healthcheck endpoint.
+
     Values:
-        OK: Serviço disponível.
-        DOWN: Serviço indisponível.
-        DEGRADED: API disponível com dependência externa degradada.
+        OK: Service available.
+        DOWN: Service unavailable.
+        DEGRADED: API available, but an external dependency is degraded.
     """
     OK = "ok"
     DOWN = "down"

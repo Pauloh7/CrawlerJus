@@ -10,13 +10,13 @@ NPU_IN_TEXT_PATTERN = re.compile(r"\b\d{1,7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}\b")
 def get_user_npu(
     state: AgentState,
 ) -> str | None:
-    """Extrai um NPU explicitamente informado na mensagem humana mais recente.
-    
+    """Extracts an NPU explicitly given in the most recent human message.
+
     Args:
-        state (AgentState): Estado atual do agente com o histórico de mensagens.
-    
+        state (AgentState): Current agent state, with the message history.
+
     Returns:
-        str | None: NPU encontrado na última mensagem humana ou None quando ausente.
+        str | None: NPU found in the last human message, or None.
     """
     for message in reversed(state["messages"]):
         if not isinstance(message, HumanMessage):
@@ -27,7 +27,7 @@ def get_user_npu(
         if match:
             return match.group(0)
 
-        # Para na mensagem humana mais recente.
+        # Stop at the most recent human message.
         break
 
     return None
@@ -38,17 +38,18 @@ def select_npu(
     state_npu: str | None,
     llm_npu: str | None,
 ) -> str | None:
-    """Seleciona o NPU usando a ordem de confiança definida pelo agente.
-    
-    Prioridade: NPU informado pelo usuário, NPU persistido no estado e, por último, NPU sugerido pelo LLM.
-    
+    """Selects the NPU by the agent's order of trust.
+
+    Priority: the NPU given by the user, then the one persisted in the state and,
+    last, the one suggested by the LLM.
+
     Args:
-        user_npu (str | None): NPU extraído da mensagem do usuário.
-        state_npu (str | None): NPU armazenado no estado da conversa.
-        llm_npu (str | None): NPU enviado pelo modelo na chamada da ferramenta.
-    
+        user_npu (str | None): NPU extracted from the user's message.
+        state_npu (str | None): NPU stored in the conversation state.
+        llm_npu (str | None): NPU sent by the model in the tool call.
+
     Returns:
-        str | None: NPU selecionado para a consulta.
+        str | None: NPU selected for the search.
     """
     if user_npu:
         return user_npu
@@ -60,13 +61,14 @@ def select_npu(
 
 
 def classify_question(question: str) -> str:
-    """Classifica a pergunta para definir o contexto processual necessário.
-    
+    """Classifies the question to define which case context it needs.
+
     Args:
-        question (str): Pergunta atual do usuário.
-    
+        question (str): Current question from the user.
+
     Returns:
-        str: Tipo da pergunta: classe, partes, movimentos ou geral.
+        str: Type of question: classe (class), partes (parties), movimentos
+        (movements) or geral (general).
     """
     text = question.lower()
 
@@ -112,13 +114,13 @@ def classify_question(question: str) -> str:
 def get_last_user_question(
     state: AgentState,
 ) -> str | None:
-    """Retorna o conteúdo da mensagem humana mais recente.
-    
+    """Returns the content of the most recent human message.
+
     Args:
-        state (AgentState): Estado atual do agente.
-    
+        state (AgentState): Current agent state.
+
     Returns:
-        str | None: Última pergunta humana ou None quando não houver mensagem do usuário.
+        str | None: Last human question, or None when there is no user message.
     """
     for message in reversed(state["messages"]):
         if isinstance(

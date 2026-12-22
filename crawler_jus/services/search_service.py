@@ -14,9 +14,9 @@ from api.request_context import request_id_context
 from crawler_jus.cache import get_cache, set_cache
 from crawler_jus.crawler import Crawler
 from crawler_jus.util import (
-    build_url_movimento,
-    build_url_processo,
-    extract_comarca,
+    build_movements_url,
+    build_process_url,
+    extract_district_code,
     normalize_npu_to_20_digits,
 )
 
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 
 class SearchService:
-    """Orquestra consultas processuais ao TJRS."""
+    """Orchestrates case searches on TJRS."""
 
     def __init__(
         self,
@@ -34,23 +34,23 @@ class SearchService:
 
     async def search_npu(
         self,
-        npu_original: str,
+        raw_npu: str,
         force_refresh: bool = False,
     ) -> dict:
-        """Consulta um processo no TJRS com cache e tratamento de falhas."""
+        """Queries a case on TJRS, with cache and failure handling."""
 
         started_at = time.perf_counter()
 
         request_id = request_id_context.get()
 
         npu_digits20 = normalize_npu_to_20_digits(
-            npu_original
+            raw_npu
         )
 
-        comarca = extract_comarca(npu_digits20)
+        district_code = extract_district_code(npu_digits20)
 
         cache_key = (
-            f"tjrs:{comarca}:{npu_digits20}"
+            f"tjrs:{district_code}:{npu_digits20}"
         )
 
         logger.info(
@@ -58,7 +58,7 @@ class SearchService:
             extra={
                 "request_id": request_id,
                 "npu": npu_digits20,
-                "comarca": comarca,
+                "district_code": district_code,
                 "force_refresh": force_refresh,
             },
         )
@@ -148,14 +148,14 @@ class SearchService:
         # URLs
         # --------------------------------------------------
 
-        url_consulta = build_url_processo(
+        process_url = build_process_url(
             npu_digits20,
-            comarca,
+            district_code,
         )
 
-        url_movimentos = build_url_movimento(
+        movements_url = build_movements_url(
             npu_digits20,
-            comarca,
+            district_code,
         )
 
         # --------------------------------------------------
@@ -172,13 +172,13 @@ class SearchService:
             },
         )
 
-        basic_data_response, movimentos_response = (
+        basic_data_response, movements_response = (
             await asyncio.gather(
                 self.crawler.request_page(
-                    url_consulta
+                    process_url
                 ),
                 self.crawler.request_page(
-                    url_movimentos
+                    movements_url
                 ),
                 return_exceptions=True,
             )
@@ -202,12 +202,12 @@ class SearchService:
         )
 
         # --------------------------------------------------
-        # ERROS DO UPSTREAM
+        # UPSTREAM ERRORS
         # --------------------------------------------------
 
         for response in (
             basic_data_response,
-            movimentos_response,
+            movements_response,
         ):
             if isinstance(
                 response,
@@ -252,8 +252,8 @@ class SearchService:
                 )
 
                 raise TJRSUpstreamError(
-                    "Erro inesperado durante "
-                    "a consulta ao TJRS: "
+                    "Unexpected error while "
+                    "querying TJRS: "
                     f"{type(response).__name__}"
                 ) from response
 
@@ -266,14 +266,14 @@ class SearchService:
         try:
             basic_data = (
                 self.crawler
-                .extract_basic_data_partes(
+                .extract_basic_data_and_parties(
                     basic_data_response
                 )
             )
 
-            movimentos = (
-                self.crawler.extract_movimentos(
-                    movimentos_response
+            movements = (
+                self.crawler.extract_movements(
+                    movements_response
                 )
             )
 
@@ -290,8 +290,8 @@ class SearchService:
             )
 
             raise TJRSParseError(
-                "Falha ao processar a resposta "
-                "do TJRS: "
+                "Failed to process the "
+                "TJRS response: "
                 f"{type(exc).__name__}"
             ) from exc
 
@@ -309,14 +309,14 @@ class SearchService:
                     parse_duration_ms,
                     2,
                 ),
-                "movimentos_count": len(
-                    movimentos
+                "movements_count": len(
+                    movements
                 ),
             },
         )
 
         # --------------------------------------------------
-        # PROCESSO NÃO ENCONTRADO
+        # CASE NOT FOUND
         # --------------------------------------------------
 
         if not basic_data:
@@ -329,17 +329,17 @@ class SearchService:
             )
 
             raise ProcessNotFoundError(
-                "TJRS não retornou dados para "
-                "o processo informado."
+                "TJRS returned no data for "
+                "the given case."
             )
 
         # --------------------------------------------------
-        # RESULTADO
+        # RESULT
         # --------------------------------------------------
 
         results = {
             **basic_data,
-            "movimentos": movimentos,
+            "movimentos": movements,
         }
 
         # --------------------------------------------------

@@ -3,80 +3,70 @@ from dataclasses import dataclass
 
 @dataclass
 class TJRSBaseError(Exception):
-    """Exceção base para erros conhecidos relacionados ao TJRS.
-    
+    """Base exception for known errors related to TJRS.
+
     Attributes:
-        message (str): Mensagem descritiva do erro.
-        status_code (int): Status HTTP associado ao erro.
+        message (str): Description of the error.
+        status_code (int): HTTP status associated with the error.
     """
-    message: str = "Erro TJRS"
+    message: str = "TJRS error"
     status_code: int = 500
 
     def __str__(self) -> str:
-        """Retorna a mensagem legível da exceção.
-        
+        """Returns the readable message of the exception.
+
         Returns:
-            str: Mensagem configurada para o erro.
+            str: Message set for the error.
         """
         return self.message
 
 
 @dataclass
 class TJRSUnauthorized(TJRSBaseError):
-    """Erro de autenticação ou autorização ao acessar o TJRS.
-    """
-    message: str = "Não autorizado no TJRS"
+    """Authentication or authorization error when accessing TJRS."""
+    message: str = "Not authorized by TJRS"
     status_code: int = 401
 
 
 @dataclass
 class TJRSRateLimit(TJRSBaseError):
-    """Erro lançado quando o TJRS limita a quantidade de requisições.
-    
+    """Raised when TJRS limits the number of requests.
+
     Attributes:
-        retry_after (int): Tempo sugerido, em segundos, antes de uma nova tentativa.
+        retry_after (int): Suggested time, in seconds, before a new attempt.
     """
-    message: str = "Rate limit no TJRS"
+    message: str = "Rate limited by TJRS"
     status_code: int = 429
     retry_after: int = 30
 
 
 @dataclass
 class TJRSNetworkError(TJRSBaseError):
-    """
-    Timeout ou erro de rede ao consultar o TJRS.
-    """
+    """Timeout or network error while querying TJRS."""
 
-    message: str = "Erro de rede ao consultar TJRS"
+    message: str = "Network error while querying TJRS"
     status_code: int = 504
 
 
 @dataclass
 class TJRSUpstreamError(TJRSBaseError):
-    """
-    TJRS respondeu, mas houve erro persistente
-    ou resposta inesperada do upstream.
-    """
+    """TJRS answered, but with a persistent error or an unexpected response."""
 
-    message: str = "Falha ao consultar TJRS"
+    message: str = "Failed to query TJRS"
     status_code: int = 502
 
 
 @dataclass
 class TJRSParseError(TJRSBaseError):
-    """
-    Erro ao interpretar a resposta retornada pelo TJRS.
-    """
+    """Error while parsing the response returned by TJRS."""
 
-    message: str = "Falha ao interpretar resposta do TJRS"
+    message: str = "Failed to parse the TJRS response"
     status_code: int = 502
 
 
 @dataclass
 class ProcessNotFoundError(TJRSBaseError):
-    """
-    Processo não encontrado ou sem dados disponíveis.
-    """
+    """Case not found or without available data."""
 
-    message: str = "Processo não encontrado"
+    message: str = "Case not found"
     status_code: int = 404

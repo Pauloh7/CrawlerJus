@@ -37,7 +37,7 @@ def _parse_skill_file(
 
     if not lines or lines[0].strip() != "---":
         raise ValueError(
-            f"Skill sem frontmatter YAML: {path}"
+            f"Skill without YAML frontmatter: {path}"
         )
 
     try:
@@ -51,7 +51,7 @@ def _parse_skill_file(
         )
     except StopIteration as exc:
         raise ValueError(
-            f"Frontmatter não finalizado: {path}"
+            f"Unterminated frontmatter: {path}"
         ) from exc
 
     frontmatter_text = "\n".join(
@@ -79,38 +79,38 @@ def _validate_metadata(
 
     if not isinstance(name, str):
         raise ValueError(
-            f"Skill sem name válido: {path}"
+            f"Skill without a valid name: {path}"
         )
 
     if not SKILL_NAME_PATTERN.fullmatch(name):
         raise ValueError(
-            f"Nome de skill inválido: {name}"
+            f"Invalid skill name: {name}"
         )
 
     if len(name) > 64:
         raise ValueError(
-            f"Nome de skill muito longo: {name}"
+            f"Skill name too long: {name}"
         )
 
     if path.parent.name != name:
         raise ValueError(
-            "O name da skill deve ser igual "
-            "ao nome do diretório."
+            "The skill name must match "
+            "the directory name."
         )
 
     if not isinstance(description, str):
         raise ValueError(
-            f"Skill sem description válida: {name}"
+            f"Skill without a valid description: {name}"
         )
 
     if not description.strip():
         raise ValueError(
-            f"Skill sem description: {name}"
+            f"Skill without a description: {name}"
         )
 
     if len(description) > 1024:
         raise ValueError(
-            f"Description muito longa: {name}"
+            f"Description too long: {name}"
         )
 
 
@@ -149,7 +149,7 @@ def load_skill(
 
     if metadata is None:
         raise KeyError(
-            f"Skill desconhecida: {name}"
+            f"Unknown skill: {name}"
         )
 
     _, instructions = _parse_skill_file(

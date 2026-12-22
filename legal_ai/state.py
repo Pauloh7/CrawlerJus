@@ -5,9 +5,10 @@ from langgraph.graph.message import add_messages
 
 
 class AgentState(TypedDict, total=False):
-    """Estado compartilhado entre os nodes do agente jurídico.
-    
-    Armazena histórico de mensagens, NPU atual, dados completos do processo, contexto reduzido, tipo da pergunta, contadores de execução e informações de erro.
+    """State shared by the nodes of the legal agent.
+
+    Holds the message history, current NPU, full case data, reduced context, type
+    of question, execution counters and error information.
     """
     messages: Annotated[list[AnyMessage], add_messages]
 

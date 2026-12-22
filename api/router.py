@@ -28,19 +28,20 @@ TJRS_URL = "https://www.tjrs.jus.br/novo/busca/?return=proc&client=wp_index#"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Gerencia os recursos compartilhados durante o ciclo de vida da API.
-    
-    Inicializa crawler, SearchService, checkpoint PostgreSQL e grafo jurídico, armazenando-os em app.state e fechando o crawler no shutdown.
-    
+    """Manages the resources shared during the API lifecycle.
+
+    Creates the crawler, the SearchService, the PostgreSQL checkpointer and the
+    legal graph, stores them in app.state and closes the crawler on shutdown.
+
     Args:
-        app (FastAPI): Instância da aplicação FastAPI.
+        app (FastAPI): FastAPI application instance.
     """
     crawler = Crawler()
     service = SearchService(crawler)
     db_url = os.getenv("LANGGRAPH_DB_URL")
 
     if not db_url:
-        raise RuntimeError("LANGGRAPH_DB_URL não configurada.")
+        raise RuntimeError("LANGGRAPH_DB_URL is not set.")
 
     try:
         async with AsyncPostgresSaver.from_conn_string(db_url) as checkpointer:
@@ -76,10 +77,11 @@ app.add_exception_handler(
 
 @app.get("/status")
 async def healthcheck():
-    """Verifica a disponibilidade da API e do site do TJRS.
-    
+    """Checks whether the API and the TJRS site are available.
+
     Returns:
-        dict: Status geral, status da API, status do tribunal e tempo de resposta do site em milissegundos.
+        dict: Overall status, API status, court site status and the site's
+        response time in milliseconds.
     """
     api_status = HealthStatus.OK
     site_status = HealthStatus.DOWN
@@ -112,21 +114,20 @@ async def healthcheck():
 
 @app.post("/search_npu")
 async def search_npu(
-    cliente: schema.ClienteInput,
+    payload: schema.SearchInput,
     force_refresh: bool = Query(False),
 ) -> dict:
-    """
-    Recebe um NPU e executa a consulta dos dados do processo.
+    """Receives an NPU and queries the case data.
 
     Args:
-        cliente: Payload contendo o número do processo.
-        force_refresh: Se True, ignora o cache Redis.
+        payload: Payload with the case number.
+        force_refresh: If True, skips the Redis cache.
 
     Returns:
-        Dicionário com os dados do processo.
+        Dictionary with the case data.
     """
     return await app.state.search_service.search_npu(
-        cliente.npu,
+        payload.npu,
         force_refresh=force_refresh,
     )
 
@@ -138,14 +139,13 @@ async def search_npu(
 async def ask_ia(
     data: schema.AskIAInput,
 ):
-    """Executa uma pergunta no grafo jurídico mantendo o contexto da thread.
+    """Runs a question through the legal graph, keeping the thread's context.
 
     Args:
-        data (schema.AskIAInput): Identificador da thread e pergunta do usuário.
+        data (schema.AskIAInput): Thread identifier and the user's question.
 
     Returns:
-        dict: Resposta do agente, NPU atual, contadores de execução
-        e dados de erro.
+        dict: Agent answer, current NPU, execution counters and error data.
     """
     request_id = request_id_context.get()
     started_at = time.perf_counter()

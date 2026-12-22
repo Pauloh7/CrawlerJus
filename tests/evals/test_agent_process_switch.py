@@ -47,12 +47,12 @@ class FakeSearchService:
             }
 
         raise ValueError(
-            f"NPU não esperado no eval: {npu}"
+            f"Unexpected NPU in the eval: {npu}"
         )
 
 
 @pytest.mark.asyncio
-async def test_eval_deve_trocar_processo_na_mesma_thread():
+async def test_eval_switches_process_in_same_thread():
     service = FakeSearchService()
 
     graph = create_legal_graph(

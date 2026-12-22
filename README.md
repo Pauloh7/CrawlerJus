@@ -54,7 +54,7 @@ authentication ──► details and movements ──► parsing ──► Redis
 
 - **Case number:** accepted with or without punctuation. The check digits are validated (CNJ standard, mod 97) before any request.
 - **Data returned:** class, subject, district, court division, status, parties, linked cases and movements.
-- **Agent:** decides when it needs to query the court. Its state is kept in PostgreSQL, so a conversation goes on with the same `thread_id` even after the API restarts, without querying the court again.
+- **Agent:** decides when it needs to query the court. Its state is kept in PostgreSQL, so a conversation goes on with the same `thread_id` even after the API restarts, without querying the court again. It works in Portuguese, so its prompts and skills are in Portuguese too.
 - **Logs:** structured JSON with one `request_id` from the HTTP request to the court, with the time spent on the model and on the court.
 
 **Stack:** Python 3.12, FastAPI, `curl_cffi`, HTTPX, BeautifulSoup, Tenacity, Redis, PostgreSQL, LangGraph, Ollama, Docker, Pytest, Ruff and GitHub Actions.

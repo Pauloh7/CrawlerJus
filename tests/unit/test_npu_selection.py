@@ -5,7 +5,7 @@ NPU_B = "5001983-12.2013.8.21.0008"
 NPU_LLM = "1022402-24.2020.1.01.0101"
 
 
-def test_user_npu_deve_ter_prioridade():
+def test_user_npu_has_priority():
     result = select_npu(
         user_npu=NPU_A,
         state_npu=NPU_B,
@@ -15,7 +15,7 @@ def test_user_npu_deve_ter_prioridade():
     assert result == NPU_A
 
 
-def test_state_npu_deve_ser_usado_sem_npu_do_usuario():
+def test_state_npu_is_used_without_user_npu():
     result = select_npu(
         user_npu=None,
         state_npu=NPU_A,
@@ -25,7 +25,7 @@ def test_state_npu_deve_ser_usado_sem_npu_do_usuario():
     assert result == NPU_A
 
 
-def test_llm_npu_deve_ser_ultimo_recurso():
+def test_llm_npu_is_last_resort():
     result = select_npu(
         user_npu=None,
         state_npu=None,
@@ -35,7 +35,7 @@ def test_llm_npu_deve_ser_ultimo_recurso():
     assert result == NPU_A
 
 
-def test_sem_npu_deve_retornar_none():
+def test_returns_none_without_npu():
     result = select_npu(
         user_npu=None,
         state_npu=None,

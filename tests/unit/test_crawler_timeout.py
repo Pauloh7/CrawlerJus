@@ -4,11 +4,11 @@ from curl_cffi.requests.exceptions import Timeout as CurlTimeout
 from api.exceptions import TJRSNetworkError
 from crawler_jus.crawler import Crawler
 
-URL = "https://consulta-processual-service.tjrs.jus.br/api/teste"
+URL = "https://consulta-processual-service.tjrs.jus.br/api/test"
 
 
 class FakeClientTimeout:
-    """Cliente que sempre estoura o timeout, como o curl_cffi faz de verdade."""
+    """Client that always times out, the way curl_cffi really does."""
 
     def __init__(self):
         self.calls = []
@@ -26,7 +26,7 @@ def crawler(monkeypatch):
     crawler = Crawler()
 
     async def fake_get_auth(force_refresh=False):
-        return "Basic teste"
+        return "Basic test"
 
     async def no_sleep(attempt, base=0.5, cap=30.0):
         return None
@@ -38,7 +38,7 @@ def crawler(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_timeout_do_curl_cffi_vira_erro_de_rede(crawler):
+async def test_curl_cffi_timeout_becomes_network_error(crawler):
     with pytest.raises(TJRSNetworkError):
         await crawler.request_page(URL)
 
@@ -46,9 +46,9 @@ async def test_timeout_do_curl_cffi_vira_erro_de_rede(crawler):
 
 
 @pytest.mark.asyncio
-async def test_timeout_em_formato_que_o_curl_cffi_aplica(crawler):
-    # curl_cffi ignora silenciosamente o que não for número ou tupla
-    # (connect, read), e a requisição ficaria sem timeout.
+async def test_timeout_uses_a_format_curl_cffi_applies(crawler):
+    # curl_cffi silently ignores anything that is not a number or a
+    # (connect, read) tuple, leaving the request without a timeout.
     with pytest.raises(TJRSNetworkError):
         await crawler.request_page(URL)
 

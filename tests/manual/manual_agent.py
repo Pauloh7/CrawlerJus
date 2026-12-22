@@ -6,7 +6,7 @@ from crawler_jus.crawler import Crawler
 from crawler_jus.services.search_service import SearchService
 from legal_ai.legacy.simple_agent import create_legal_agent
 
-TESTES = [
+QUESTIONS = [
     "Quais foram as últimas movimentações do processo " "5001646-66.2026.8.21.0008?",
     "Quais são as partes do processo " "5001646-66.2026.8.21.0008?",
     "Explique de forma simples o que aconteceu no processo "
@@ -22,13 +22,13 @@ async def main():
         service = SearchService(crawler)
         agent = create_legal_agent(service)
 
-        for i, pergunta in enumerate(TESTES, start=1):
+        for i, question in enumerate(QUESTIONS, start=1):
             result = await agent.ainvoke(
                 {
                     "messages": [
                         {
                             "role": "user",
-                            "content": pergunta,
+                            "content": question,
                         }
                     ]
                 }
@@ -40,13 +40,13 @@ async def main():
                 if isinstance(message, ToolMessage)
             ]
 
-            print("\nPERGUNTA:")
-            print(pergunta)
+            print("\nQUESTION:")
+            print(question)
 
-            print("\nCHAMOU TOOL:")
+            print("\nTOOL CALLED:")
             print(bool(tool_messages))
 
-            print("\nRESPOSTA:")
+            print("\nANSWER:")
             print(result["messages"][-1].content)
 
     finally:

@@ -7,7 +7,7 @@ from legal_ai.legacy.simple_agent import create_legal_agent
 
 
 @pytest.mark.asyncio
-async def test_agent_deve_consultar_processo():
+async def test_agent_queries_process():
     crawler = Crawler()
 
     try:
@@ -41,7 +41,7 @@ async def test_agent_deve_consultar_processo():
 
 
 @pytest.mark.asyncio
-async def test_agent_nao_deve_consultar_processo():
+async def test_agent_does_not_query_process():
     crawler = Crawler()
 
     try:

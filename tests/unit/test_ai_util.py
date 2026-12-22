@@ -6,7 +6,7 @@ from langchain.messages import (
 from legal_ai.util import classify_question, get_user_npu
 
 
-def test_deve_extrair_npu_da_ultima_mensagem_humana():
+def test_extracts_npu_from_last_human_message():
     state = {
         "messages": [
             HumanMessage(
@@ -24,7 +24,7 @@ def test_deve_extrair_npu_da_ultima_mensagem_humana():
     assert result == "5001646-66.2026.8.21.0008"
 
 
-def test_nao_deve_usar_npu_de_mensagem_da_ia():
+def test_does_not_use_npu_from_ai_message():
     state = {
         "messages": [
             HumanMessage(content="Quais são as partes dele?"),
@@ -37,7 +37,7 @@ def test_nao_deve_usar_npu_de_mensagem_da_ia():
     assert result is None
 
 
-def test_deve_considerar_apenas_ultima_mensagem_humana():
+def test_considers_only_last_human_message():
     state = {
         "messages": [
             HumanMessage(content=("Consulte " "5001646-66.2026.8.21.0008")),
@@ -51,25 +51,25 @@ def test_deve_considerar_apenas_ultima_mensagem_humana():
     assert result is None
 
 
-def test_classify_question_classe():
+def test_classify_question_class():
     result = classify_question("Qual é a classe do processo?")
 
     assert result == "classe"
 
 
-def test_classify_question_partes():
+def test_classify_question_parties():
     result = classify_question("Quais são as partes do processo?")
 
     assert result == "partes"
 
 
-def test_classify_question_movimentos():
+def test_classify_question_movements():
     result = classify_question("Quais foram as últimas movimentações?")
 
     assert result == "movimentos"
 
 
-def test_classify_question_geral():
+def test_classify_question_general():
     result = classify_question("Me explique esse processo.")
 
     assert result == "geral"

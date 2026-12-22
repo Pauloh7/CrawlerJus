@@ -4,7 +4,7 @@ from langgraph.graph import END
 from legal_ai.nodes import should_continue
 
 
-def test_should_continue_deve_ir_para_search_process():
+def test_should_continue_goes_to_search_process():
     state = {
         "messages": [
             AIMessage(
@@ -26,7 +26,7 @@ def test_should_continue_deve_ir_para_search_process():
     assert result == "search_process"
 
 
-def test_should_continue_deve_finalizar_sem_tool_call():
+def test_should_continue_ends_without_tool_call():
     state = {
         "messages": [
             AIMessage(content=("A classe do processo é " "CUMPRIMENTO DE SENTENÇA."))

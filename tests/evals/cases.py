@@ -3,7 +3,7 @@ NPU = "5001646-66.2026.8.21.0008"
 
 EVAL_CASES = [
     {
-        "id": "classe_processo",
+        "id": "case_class",
         "question": (
             f"Consulte o processo {NPU} "
             "e me diga qual é a classe."
@@ -16,7 +16,7 @@ EVAL_CASES = [
         "expected_tool_calls": 1,
     },
     {
-        "id": "pergunta_conceitual",
+        "id": "conceptual_question",
         "question": (
             "O que significa conclusão para decisão?"
         ),
@@ -26,7 +26,7 @@ EVAL_CASES = [
         "expected_tool_calls": 0,
     },
     {
-        "id": "sem_contexto_nao_inventa_npu",
+        "id": "no_context_does_not_invent_npu",
         "question": (
             "Quais são as partes dele?"
         ),
@@ -36,7 +36,7 @@ EVAL_CASES = [
         "expected_tool_calls": 0,
     },
     {
-        "id": "npu_invalido",
+        "id": "invalid_npu",
         "question": (
             "Consulte o processo 123 "
             "e me diga qual é a classe."
@@ -49,7 +49,7 @@ EVAL_CASES = [
         "expected_tool_calls": 1,
     },
     {
-        "id": "movimentacoes_processo",
+        "id": "case_movements",
         "question": (
             f"Consulte o processo {NPU} "
             "e me diga as últimas movimentações."
@@ -60,7 +60,7 @@ EVAL_CASES = [
         "expected_tool_calls": 1,
     },
     {
-        "id": "resumo_geral_processo",
+        "id": "case_summary",
         "question": (
             f"Consulte o processo {NPU} "
             "e me dê um resumo geral."

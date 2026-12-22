@@ -3,7 +3,7 @@ import json
 from crawler_jus.crawler import Crawler
 
 
-def test_extract_basic_data_partes():
+def test_extract_basic_data_and_parties():
     crawler = Crawler()
     payload = {
         "data": [
@@ -130,21 +130,21 @@ def test_extract_basic_data_partes():
         "messages": "null",
         "uri": "null",
     }
-    basic_data_partes = crawler.extract_basic_data_partes(json.dumps(payload))
-    assert basic_data_partes["nomeClasse"] == "CUMPRIMENTO DE SENTENÇA"
+    basic_data_and_parties = crawler.extract_basic_data_and_parties(json.dumps(payload))
+    assert basic_data_and_parties["nomeClasse"] == "CUMPRIMENTO DE SENTENÇA"
     assert (
-        basic_data_partes["nomeNatureza"]
+        basic_data_and_parties["nomeNatureza"]
         == "Compromisso, Espécies de contratos, Obrigações, DIREITO CIVIL"
     )
-    assert basic_data_partes["classeCNJ"] == "CUMPRIMENTO DE SENTENÇA"
+    assert basic_data_and_parties["classeCNJ"] == "CUMPRIMENTO DE SENTENÇA"
     assert (
-        basic_data_partes["assuntoCNJ"]
+        basic_data_and_parties["assuntoCNJ"]
         == "Compromisso, Espécies de contratos, Obrigações, DIREITO CIVIL"
     )
-    assert len(basic_data_partes["partes"]) == 3
+    assert len(basic_data_and_parties["partes"]) == 3
 
 
-def test_extract_movimentos():
+def test_extract_movements():
     crawler = Crawler()
     payload = {
         "data": [
@@ -215,19 +215,19 @@ def test_extract_movimentos():
         "messages": "null",
         "uri": "null",
     }
-    movimentos = crawler.extract_movimentos(json.dumps(payload))
-    assert len(movimentos) == 4
-    assert movimentos[0]["data"] == "23/01/2026"
-    assert movimentos[0]["descricao"].startswith(
+    movements = crawler.extract_movements(json.dumps(payload))
+    assert len(movements) == 4
+    assert movements[0]["data"] == "23/01/2026"
+    assert movements[0]["descricao"].startswith(
         "Expedida/certificada a intimação eletrônica"
     )
 
 
-def test_extract_basic_data_deve_retornar_vazio_sem_processo():
+def test_extract_basic_data_returns_empty_without_process():
     crawler = Crawler()
 
     response = json.dumps({"data": []})
 
-    result = crawler.extract_basic_data_partes(response)
+    result = crawler.extract_basic_data_and_parties(response)
 
     assert result == {}

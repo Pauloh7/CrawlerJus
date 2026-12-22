@@ -9,13 +9,13 @@ logger = logging.getLogger(__name__)
 
 
 def create_process_tools(service: SearchService):
-    """Cria as ferramentas processuais disponibilizadas ao agente jurídico.
+    """Creates the case tools available to the legal agent.
 
     Args:
-        service (SearchService): Serviço usado para executar consultas ao TJRS.
+        service (SearchService): Service used to query TJRS.
 
     Returns:
-        list: Lista de ferramentas LangChain vinculadas ao serviço.
+        list: LangChain tools bound to the service.
     """
 
     @tool
@@ -37,7 +37,7 @@ def create_process_tools(service: SearchService):
             Dados estruturados do processo.
         """
         logger.info(
-            "Consultando processo via AI tool",
+            "Querying process through the AI tool",
             extra={
                 "request_id": request_id_context.get(),
                 "npu": npu,

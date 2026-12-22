@@ -50,7 +50,7 @@ class FakeModelWithTools:
 
 
 @pytest.mark.asyncio
-async def test_checkpoint_postgres_deve_persistir_state():
+async def test_checkpoint_postgres_persists_state():
     db_url = os.getenv("LANGGRAPH_DB_URL")
 
     assert db_url is not None
@@ -60,7 +60,7 @@ async def test_checkpoint_postgres_deve_persistir_state():
     service = FakeSearchService()
 
     # ----------------------------------
-    # PRIMEIRA INSTÂNCIA DO GRAFO
+    # FIRST GRAPH INSTANCE
     # ----------------------------------
 
     model1 = FakeModelWithTools(
@@ -109,10 +109,10 @@ async def test_checkpoint_postgres_deve_persistir_state():
         assert result1["npu"] == NPU
         assert service.calls == [NPU]
 
-    # Aqui a conexão/checkpointer1 fechou.
+    # checkpointer1 and its connection are closed here.
 
     # ----------------------------------
-    # SEGUNDA INSTÂNCIA DO GRAFO
+    # SECOND GRAPH INSTANCE
     # ----------------------------------
 
     model2 = FakeModelWithTools(
@@ -145,14 +145,14 @@ async def test_checkpoint_postgres_deve_persistir_state():
 
     assert result2["llm_calls"] == 3
 
-    # Só houve uma consulta ao fake service.
+    # The fake service was queried only once.
     assert service.calls == [NPU]
 
     assert result2["messages"][-1].content == "A parte exequente é UNIFERTIL."
 
 
 @pytest.mark.asyncio
-async def test_checkpoint_postgres_deve_isolar_threads():
+async def test_checkpoint_postgres_isolates_threads():
     db_url = os.getenv("LANGGRAPH_DB_URL")
 
     assert db_url is not None
@@ -203,7 +203,7 @@ async def test_checkpoint_postgres_deve_isolar_threads():
 
         assert result_a["npu"] == NPU
 
-    # Nova instância do checkpointer/grafo
+    # New checkpointer and graph instances
     model_b = FakeModelWithTools(
         responses=[AIMessage(content=("Informe o número do processo."))]
     )
@@ -228,19 +228,19 @@ async def test_checkpoint_postgres_deve_isolar_threads():
             config={"configurable": {"thread_id": thread_b}},
         )
 
-    # Thread B não pode herdar o NPU da thread A
+    # Thread B must not inherit thread A's NPU
     assert result_b.get("npu") is None
 
     assert result_b.get("process_data") is None
 
     assert result_b["messages"][-1].content == "Informe o número do processo."
 
-    # Só a thread A chamou o service
+    # Only thread A called the service
     assert service.calls == [NPU]
 
 
 @pytest.mark.asyncio
-async def test_checkpoint_postgres_deve_persistir_troca_de_npu():
+async def test_checkpoint_postgres_persists_npu_switch():
     db_url = os.getenv("LANGGRAPH_DB_URL")
 
     assert db_url is not None
@@ -250,7 +250,7 @@ async def test_checkpoint_postgres_deve_persistir_troca_de_npu():
     service = FakeSearchService()
 
     # -------------------------
-    # PRIMEIRO PROCESSO
+    # FIRST CASE
     # -------------------------
 
     model1 = FakeModelWithTools(
@@ -297,8 +297,8 @@ async def test_checkpoint_postgres_deve_persistir_troca_de_npu():
         assert result1["npu"] == NPU
 
     # -------------------------
-    # SEGUNDO PROCESSO
-    # MESMA THREAD
+    # SECOND CASE
+    # SAME THREAD
     # -------------------------
 
     model2 = FakeModelWithTools(
@@ -343,8 +343,8 @@ async def test_checkpoint_postgres_deve_persistir_troca_de_npu():
         assert result2["npu"] == NPU_2
 
     # -------------------------
-    # TERCEIRA INSTÂNCIA
-    # CONFIRMA O ESTADO NOVO
+    # THIRD INSTANCE
+    # CONFIRMS THE NEW STATE
     # -------------------------
 
     model3 = FakeModelWithTools(
@@ -371,12 +371,12 @@ async def test_checkpoint_postgres_deve_persistir_troca_de_npu():
             config=config,
         )
 
-    # O estado persistido agora deve ser NPU_2
+    # The persisted state must now be NPU_2
     assert result3["npu"] == NPU_2
 
     assert result3["process_data"]["numeroProcesso"] == NPU_2
 
-    # Cada processo foi consultado uma vez
+    # Each case was queried once
     assert service.calls == [
         NPU,
         NPU_2,

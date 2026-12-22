@@ -60,7 +60,7 @@ async def main():
         )
 
         print(
-            "PROCESS DATA EXISTE:",
+            "HAS PROCESS DATA:",
             result.get("process_data") is not None,
         )
 

@@ -7,7 +7,7 @@ from langgraph.graph import END
 
 from api.exceptions import TJRSBaseError
 from api.request_context import request_id_context
-from crawler_jus.util import valida_npu
+from crawler_jus.util import is_valid_npu
 from legal_ai.skill_loader import load_skill
 from legal_ai.skill_selector import (
     select_skill_name,
@@ -23,6 +23,8 @@ from legal_ai.util import (
 logger = logging.getLogger(__name__)
 
 
+# The prompts, skills and tool messages stay in Portuguese: users ask, and the agent
+# answers, in Portuguese.
 SYSTEM_PROMPT = """
 Você é um assistente especializado em processos judiciais brasileiros.
 
@@ -87,14 +89,14 @@ def has_cached_process(
     state: AgentState,
     requested_npu: str,
 ) -> bool:
-    """Verifica se o estado já contém dados do NPU solicitado.
-    
+    """Checks whether the state already has the data of the requested NPU.
+
     Args:
-        state (AgentState): Estado atual do agente.
-        requested_npu (str): NPU selecionado para a consulta.
-    
+        state (AgentState): Current agent state.
+        requested_npu (str): NPU selected for the search.
+
     Returns:
-        bool: True quando o NPU coincide com o estado e process_data está preenchido.
+        bool: True when the NPU matches the state and process_data is filled.
     """
     return state.get("npu") == requested_npu and state.get("process_data") is not None
 
@@ -103,19 +105,19 @@ async def search_process(
     state: AgentState,
     tools_by_name: dict,
 ):
-    """Executa ou reutiliza a consulta de processo solicitada pelo agente.
+    """Runs or reuses the case search requested by the agent.
 
-    Seleciona o NPU por ordem de confiança, valida a ferramenta e o número
-    do processo, reutiliza dados do estado quando disponíveis e controla
-    contadores de tool, cache e chamadas externas.
+    Selects the NPU by order of trust, validates the tool and the case number,
+    reuses the state's data when available and keeps the counters of tool calls,
+    cache hits and external calls.
 
     Args:
-        state (AgentState): Estado atual do agente.
-        tools_by_name (dict): Mapeamento das ferramentas disponíveis pelo nome.
+        state (AgentState): Current agent state.
+        tools_by_name (dict): Available tools, by name.
 
     Returns:
-        dict: Atualização parcial do estado com ToolMessage, dados do processo,
-        contadores e erros.
+        dict: Partial state update with the ToolMessage, case data, counters
+        and errors.
     """
     request_id = request_id_context.get()
     started_at = time.perf_counter()
@@ -186,7 +188,7 @@ async def search_process(
                 )
             ],
             "tool_calls_count": tool_calls_count,
-            "error": f"Tool desconhecida: {tool_name}",
+            "error": f"Unknown tool: {tool_name}",
             "error_type": "UNKNOWN_TOOL",
         }
 
@@ -211,11 +213,11 @@ async def search_process(
                 )
             ],
             "tool_calls_count": tool_calls_count,
-            "error": "NPU não informado",
+            "error": "NPU not provided",
             "error_type": "MISSING_NPU",
         }
 
-    if not valida_npu(requested_npu):
+    if not is_valid_npu(requested_npu):
         logger.warning(
             "agent_invalid_npu",
             extra={
@@ -235,7 +237,7 @@ async def search_process(
                 )
             ],
             "tool_calls_count": tool_calls_count,
-            "error": f"NPU inválido: {requested_npu}",
+            "error": f"Invalid NPU: {requested_npu}",
             "error_type": "INVALID_NPU",
         }
 
@@ -363,15 +365,14 @@ async def call_model(
     state: AgentState,
     model_with_tools,
 ):
-    """Invoca o modelo com o prompt de sistema, contexto reduzido e histórico.
+    """Calls the model with the system prompt, the reduced context and the history.
 
     Args:
-        state (AgentState): Estado atual do agente.
-        model_with_tools: Modelo configurado com as ferramentas disponíveis.
+        state (AgentState): Current agent state.
+        model_with_tools: Model configured with the available tools.
 
     Returns:
-        dict: Atualização do estado com a resposta do modelo
-        e contador de chamadas ao LLM.
+        dict: State update with the model's response and the LLM call counter.
     """
     request_id = request_id_context.get()
     started_at = time.perf_counter()
@@ -484,13 +485,14 @@ def should_continue(
     "search_process",
     "__end__",
 ]:
-    """Define o próximo passo do grafo após uma resposta do modelo.
-    
+    """Chooses the next step of the graph after a model response.
+
     Args:
-        state (AgentState): Estado atual do agente.
-    
+        state (AgentState): Current agent state.
+
     Returns:
-        Literal: Nome do node search_process quando houver tool call ou END quando a resposta for final.
+        Literal: The search_process node when there is a tool call, or END when
+        the response is final.
     """
     last_message = state["messages"][-1]
 
@@ -503,15 +505,16 @@ def should_continue(
 async def prepare_context(
     state: AgentState,
 ):
-    """Prepara somente os dados processuais relevantes para a pergunta atual.
-    
-    Mantém o process_data completo no estado e cria context_data reduzido conforme o tipo da pergunta, evitando enviar informações desnecessárias ao modelo.
-    
+    """Prepares only the case data that is relevant to the current question.
+
+    Keeps the full process_data in the state and creates a reduced context_data
+    according to the type of question, so the model gets no unnecessary data.
+
     Args:
-        state (AgentState): Estado atual do agente contendo process_data e mensagens.
-    
+        state (AgentState): Current agent state, with process_data and messages.
+
     Returns:
-        dict: Tipo da pergunta e contexto processual preparado para o modelo.
+        dict: Type of question and the case context prepared for the model.
     """
     process_data = state.get("process_data")
 
@@ -544,12 +547,12 @@ async def prepare_context(
         )
 
     elif question_type == "movimentos":
-        movimentos = process_data.get(
+        movements = process_data.get(
             "movimentos",
             [],
         )
 
-        context_data["movimentos"] = movimentos[:5]
+        context_data["movimentos"] = movements[:5]
 
     else:
         context_data = process_data

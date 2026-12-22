@@ -3,7 +3,7 @@ import logging
 from pydantic import BaseModel, field_validator
 
 from crawler_jus.util import (
-    calc_digito_verificador,
+    calculate_check_digits,
     format_cnj,
     normalize_npu_to_20_digits,
 )
@@ -11,60 +11,61 @@ from crawler_jus.util import (
 logger = logging.getLogger(__name__)
 
 
-class ClienteInput(BaseModel):
-    """Schema de entrada da consulta de processo.
-    
+class SearchInput(BaseModel):
+    """Input schema of the case search.
+
     Attributes:
-        npu (str): Número do processo no padrão CNJ, normalizado e validado antes do uso.
+        npu (str): Case number in the CNJ format, normalized and validated before use.
     """
     npu: str
 
     @field_validator("npu", mode="before")
     @classmethod
     def normalize_and_validate_npu(cls, npu):
-        """Normaliza e valida o NPU recebido pela API.
-        
+        """Normalizes and validates the NPU received by the API.
+
         Args:
-            npu: Número do processo informado pelo cliente.
-        
+            npu: Case number given by the client.
+
         Returns:
-            str: NPU formatado no padrão CNJ.
-        
+            str: NPU in the CNJ format.
+
         Raises:
-            ValueError: Quando o valor não é string ou o dígito verificador é inválido.
+            ValueError: When the value is not a string or its check digits are invalid.
         """
         if not isinstance(npu, str):
-            raise ValueError("NPU deve ser string")
+            raise ValueError("NPU must be a string")
 
-        digits20 = normalize_npu_to_20_digits(npu)  # aceita com ou sem pontuação
+        digits20 = normalize_npu_to_20_digits(npu)  # with or without punctuation
 
-        expected_digito_verificador = calc_digito_verificador(digits20)
-        given_digito_verificador = digits20[7:9]
+        expected_check_digits = calculate_check_digits(digits20)
+        given_check_digits = digits20[7:9]
 
-        if given_digito_verificador != expected_digito_verificador:
+        if given_check_digits != expected_check_digits:
             logger.warning(
-                f"Dígito verificador inválido no NPU. Esperado: {expected_digito_verificador}"
+                f"Invalid NPU check digits. Expected: {expected_check_digits}"
             )
-            raise ValueError("O número não é um numero cnj(NPU) válido)")
+            raise ValueError("The number is not a valid CNJ case number (NPU)")
 
         return format_cnj(digits20)
 
 
 class AskIAInput(BaseModel):
-    """Schema de entrada do endpoint de perguntas ao agente jurídico.
-    
+    """Input schema of the endpoint for questions to the legal agent.
+
     Attributes:
-        thread_id (str): Identificador da conversa usado pelo checkpoint.
-        question (str): Pergunta enviada pelo usuário.
+        thread_id (str): Conversation identifier used by the checkpoint.
+        question (str): Question sent by the user.
     """
     thread_id: str
     question: str
 
 
 class AskIAResponse(BaseModel):
-    """Schema de resposta do endpoint do agente jurídico.
-    
-    Inclui a resposta textual, identificação da thread, NPU atual, contadores de execução e informações de erro quando existirem.
+    """Response schema of the legal agent endpoint.
+
+    Includes the text answer, thread identifier, current NPU, execution counters
+    and error information, when there is any.
     """
     answer: str
     thread_id: str

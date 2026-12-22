@@ -35,7 +35,7 @@ class RateLimitSearchService:
         force_refresh: bool = False,
     ):
         raise TJRSRateLimit(
-            "Limite",
+            "Rate limit",
             retry_after=30,
         )
 
@@ -46,7 +46,7 @@ class NotFoundSearchService:
         npu: str,
         force_refresh: bool = False,
     ):
-        raise ProcessNotFoundError("Processo não encontrado")
+        raise ProcessNotFoundError("Case not found")
 
 
 class ParseErrorSearchService:
@@ -55,7 +55,7 @@ class ParseErrorSearchService:
         npu: str,
         force_refresh: bool = False,
     ):
-        raise TJRSParseError("Falha ao interpretar resposta do TJRS")
+        raise TJRSParseError("Failed to parse the TJRS response")
 
 
 @pytest.fixture
@@ -132,11 +132,11 @@ async def test_search_npu_rate_limit(
     data = response.json()
 
     assert data["error"] == "TJRSRateLimit"
-    assert data["detail"] == "Limite"
+    assert data["detail"] == "Rate limit"
 
 
 @pytest.mark.asyncio
-async def test_search_npu_deve_retornar_404_quando_processo_nao_existe(
+async def test_search_npu_returns_404_when_process_does_not_exist(
     set_search_service,
 ):
     set_search_service(NotFoundSearchService())
@@ -159,11 +159,11 @@ async def test_search_npu_deve_retornar_404_quando_processo_nao_existe(
     data = response.json()
 
     assert data["error"] == "ProcessNotFoundError"
-    assert data["detail"] == "Processo não encontrado"
+    assert data["detail"] == "Case not found"
 
 
 @pytest.mark.asyncio
-async def test_search_npu_deve_retornar_502_em_erro_de_parse(
+async def test_search_npu_returns_502_on_parse_error(
     set_search_service,
 ):
     set_search_service(ParseErrorSearchService())
@@ -187,9 +187,9 @@ async def test_search_npu_deve_retornar_502_em_erro_de_parse(
 
     assert data["error"] == "TJRSParseError"
 
-    assert data["detail"] == "Falha ao interpretar resposta do TJRS"
+    assert data["detail"] == "Failed to parse the TJRS response"
 @pytest.mark.asyncio
-async def test_response_deve_conter_request_id():
+async def test_response_contains_request_id():
     transport = ASGITransport(app=app)
 
     async with AsyncClient(

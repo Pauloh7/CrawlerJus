@@ -14,7 +14,7 @@ request_id_context: ContextVar[str | None] = ContextVar(
 
 
 class RequestContextMiddleware:
-    """Adiciona request ID e métricas básicas a cada requisição HTTP."""
+    """Adds a request ID and basic metrics to each HTTP request."""
 
     def __init__(self, app: ASGIApp):
         self.app = app

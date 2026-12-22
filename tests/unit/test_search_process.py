@@ -25,16 +25,16 @@ class FakeTool:
 
 class FailingTool:
     async def ainvoke(self, args):
-        raise TJRSUpstreamError("TJRS fora do ar")
+        raise TJRSUpstreamError("TJRS is down")
 
 
 class BuggyTool:
     async def ainvoke(self, args):
-        raise RuntimeError("Bug inesperado")
+        raise RuntimeError("Unexpected bug")
 
 
 @pytest.mark.asyncio
-async def test_search_process_deve_chamar_tool_sem_cache():
+async def test_search_process_calls_tool_without_cache():
     tool = FakeTool()
 
     state = {
@@ -77,7 +77,7 @@ async def test_search_process_deve_chamar_tool_sem_cache():
 
 
 @pytest.mark.asyncio
-async def test_search_process_deve_usar_cache():
+async def test_search_process_uses_cache():
     tool = FakeTool()
 
     process_data = {
@@ -112,7 +112,7 @@ async def test_search_process_deve_usar_cache():
         {"consultar_processo": tool},
     )
 
-    # Não pode acessar a tool externa
+    # Must not reach the external tool
     assert len(tool.calls) == 0
 
     assert result["process_data"] == process_data
@@ -122,7 +122,7 @@ async def test_search_process_deve_usar_cache():
 
 
 @pytest.mark.asyncio
-async def test_search_process_nao_deve_chamar_tool_com_npu_invalido():
+async def test_search_process_does_not_call_tool_with_invalid_npu():
     tool = FakeTool()
 
     state = {
@@ -153,7 +153,7 @@ async def test_search_process_nao_deve_chamar_tool_com_npu_invalido():
 
 
 @pytest.mark.asyncio
-async def test_search_process_deve_tratar_erro_da_tool():
+async def test_search_process_handles_tool_error():
     tool = FailingTool()
 
     state = {
@@ -189,7 +189,7 @@ async def test_search_process_deve_tratar_erro_da_tool():
 
 
 @pytest.mark.asyncio
-async def test_search_process_deve_rejeitar_tool_desconhecida():
+async def test_search_process_rejects_unknown_tool():
     state = {
         "messages": [
             HumanMessage(content=f"Consulte o processo {NPU}"),
@@ -197,7 +197,7 @@ async def test_search_process_deve_rejeitar_tool_desconhecida():
                 content="",
                 tool_calls=[
                     {
-                        "name": "tool_que_nao_existe",
+                        "name": "tool_that_does_not_exist",
                         "args": {"npu": NPU},
                         "id": "tool-1",
                         "type": "tool_call",
@@ -217,7 +217,7 @@ async def test_search_process_deve_rejeitar_tool_desconhecida():
 
 
 @pytest.mark.asyncio
-async def test_search_process_nao_deve_esconder_erro_inesperado():
+async def test_search_process_does_not_hide_unexpected_error():
     tool = BuggyTool()
 
     state = {
@@ -239,7 +239,7 @@ async def test_search_process_nao_deve_esconder_erro_inesperado():
 
     with pytest.raises(
         RuntimeError,
-        match="Bug inesperado",
+        match="Unexpected bug",
     ):
         await search_process(
             state,

@@ -28,27 +28,28 @@ logger = logging.getLogger()
 
 
 class Crawler:
-    """
-    Robo que extrai dados do site TJRS(Tribunal de Justiça do Estado do Rio Grande do Sul)
+    """Extracts case data from the site of TJRS, the state court of Rio Grande do Sul.
 
     Attributes:
-        timeout (int): Padrao de timeout para tentativas de conexao
-        headers_consulta: Headers padrao utilizado para requesiçoes de site,
-        client: Cliente async que faz as requisiçoes
-        url_token_request: Url de requisição do token challenge de acesso
-        url_token_submit: Url de subimissão do token challenge de acesso
-        _auth_value: Valor do challenge resolvido em cache
-        _auth_expires_at: Horario em que a chave challenge em cache expira
-        _auth_lock: Trava async de codigo critico
-        _auth_ttl_seconds: Tempo medio que a chave challenge deve durar
+        request_headers: Default headers of the queries to the site.
+        client: Async HTTP client that makes the requests.
+        url_token_request: URL that issues the access challenge.
+        url_token_submit: URL that receives the solved challenge.
+        _bigints: Cached constants read from the site's JavaScript.
+        _bigints_lock: Async lock around the constants' refresh.
+        _auth_value: Cached Authorization header.
+        _auth_expires_at: Time when the cached header expires.
+        _auth_lock: Async lock around the header's refresh.
+        _auth_ttl_seconds: How long a header is kept in the cache.
     """
 
     def __init__(self):
-        """Inicializa o crawler e os recursos usados nas consultas ao TJRS.
-        
-        Configura headers, cliente HTTP assíncrono, URLs de autenticação e caches internos do challenge.
+        """Initializes the crawler and the resources used to query TJRS.
+
+        Sets the headers, the async HTTP client, the authentication URLs and the
+        internal caches of the challenge.
         """
-        self.headers_consulta = {
+        self.request_headers = {
             "Accept": "application/json, text/plain, */*",
             "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
             "Origin": "https://consulta.tjrs.jus.br",
@@ -69,13 +70,14 @@ class Crawler:
         self._auth_ttl_seconds = 300
 
     async def close(self):
-        """Função que fecha o cliente de requisiçoes web"""
+        """Closes the HTTP client."""
         await self.client.close()
 
     async def get_big_ints(self, force_refresh: bool = False) -> tuple[int, int]:
-        """
-        Retorna os 2 inteiros usados no BigInt(numérico) do main.js.
-        Cacheia o resultado e só recalcula se force_refresh=True ou cache vazio.
+        """Returns the two integers passed to BigInt() in the site's main.js.
+
+        Caches the result and only reads it again when force_refresh is True or the
+        cache is empty.
         """
         if not force_refresh and self._bigints is not None:
             return self._bigints
@@ -87,18 +89,19 @@ class Crawler:
             bigints = await find_obfuscate_and_extract_big_int()
 
             if not isinstance(bigints, (list, tuple)) or len(bigints) < 2:
-                raise TJRSUpstreamError("Falha ao extrair BigInt do main.js")
+                raise TJRSUpstreamError("Failed to extract the BigInt constants from main.js")
 
             self._bigints = (int(bigints[0]), int(bigints[1]))
             return self._bigints
 
     def is_rate_limited(self, text: str) -> tuple[bool, str]:
-        """Função que testa se erro 429 esta no texto enviado
+        """Checks whether the response body reports a 429 error.
+
         Args:
-            text (str): texto do json de reposta de consulta no site
+            text (str): JSON text returned by the site.
+
         Returns:
-            bool (bool): bool de retorno que indica se encontrou ou nao 429 no texto
-            message (str) : mensagem do encontrada junto ao erro 429
+            tuple[bool, str]: Whether a 429 was found and the message that came with it.
         """
         try:
             text_json = json.loads(text)
@@ -112,20 +115,26 @@ class Crawler:
         return False, ""
 
     async def sleep_backoff(self, attempt: int, base: float = 0.5, cap: float = 30.0):
-        """Função que aguarda tempo baseado na quantidade de tentivas ja feitas
+        """Waits a random time that grows with the number of attempts already made.
+
         Args:
-            attempt (int): Quantidade de tentativas
+            attempt (int): Attempt number.
+            base (float): Initial limit of the wait, in seconds.
+            cap (float): Maximum limit of the wait, in seconds.
         """
         exp = min(cap, base * (2**attempt))
         wait = random.uniform(0, exp)
         await asyncio.sleep(wait)
 
     async def get_auth(self, force_refresh: bool = False) -> str:
-        """Função que controla o token challenge em cache
+        """Returns the cached Authorization header, creating a new one when needed.
+
         Args:
-            force_refresh (bool): bool que determina se o token challenge vai ser atualizado forçadamente
+            force_refresh (bool): If True, creates a new header even if the cached one
+                is still valid.
+
         Returns:
-            auth (str): Token challenge resolvido
+            str: Value of the Authorization header.
         """
         now = time.time()
 
@@ -143,11 +152,13 @@ class Crawler:
             return auth
 
     async def obfuscate(self, auth: str) -> str:
-        """Função que calcula o segredo que vai junto ao token challenge com base no mesmo para acesso ao site
+        """Calculates the secret derived from the ID and joins both, as the site does.
+
         Args:
-            auth (str): Token challenge resolvido
+            auth (str): ID returned by the site for the solved challenge.
+
         Returns:
-            final_str (str): Token challenge mais segredo em base64
+            str: ID and secret, encoded in Base64.
         """
         big0, big1 = await self.get_big_ints()
 
@@ -166,13 +177,18 @@ class Crawler:
         return base64.b64encode(final_str.encode()).decode()
 
     def solve_challenge(self, salt: str, challenge: str, maxnumber: int) -> int:
-        """Função que calcula o token challenge
+        """Finds the number that solves the proof-of-work challenge.
+
         Args:
-            salt (int): Parte do calculo do desafio
-            challenge(int): Número a ser encontrado
-            maxnumber(int): Número maximo que challenge pode ter
+            salt (str): Prefix of the text to be hashed.
+            challenge (str): Expected SHA-256 hash.
+            maxnumber (int): Highest number to try.
+
         Returns:
-            i (int): Número resultado do challenge
+            int: Number that produces the expected hash.
+
+        Raises:
+            TJRSUpstreamError: No number up to maxnumber produces the hash.
         """
 
         for i in range(maxnumber + 1):
@@ -183,18 +199,19 @@ class Crawler:
                 return i
 
         raise TJRSUpstreamError(
-            f"Não foi possível resolver o challenge (maxnumber={maxnumber})"
+            f"Could not solve the challenge (maxnumber={maxnumber})"
         )
 
     @retry(wait=wait_fixed(1), stop=stop_after_attempt(5), reraise=True)
     async def create_authorization(self) -> str:
-        """Função que controla todo o processo de criação da token challenge fazendo desde a requisição do desafio, a requisição de
-        solução do challenge e retorno da chave para o acesso ao site
-        Args:
+        """Runs the whole authentication: requests the challenge, solves it, submits the
+        solution and builds the header that gives access to the site.
+
         Returns:
-            authorization (str): Token pronto para ser enviado na requisição de consulta ao site
+            str: Authorization header ready to be sent in the queries.
+
         Raises:
-        RuntimeError: Erro de requisição do challenge
+            RuntimeError: The challenge request failed.
         """
         challenge_token = await self.client.get(self.url_token_request)
         if challenge_token.status_code != 200:
@@ -228,42 +245,46 @@ class Crawler:
         return authorization
 
     async def request_page(self, url: str) -> str:
-        """Função que executa as requisições das paginas de dados e movimentos com o challenge em cache,
-        caso acesso nao seja autorizado pede para recriar o token de autorização
+        """Requests a data or movements page with the cached authorization.
+
+        If the access is refused, creates a new authorization and tries once more.
+
         Args:
-            url (str): url da requisição
+            url (str): URL to request.
+
         Returns:
-            resp (json): Retorna json que é retornado pelo site com as informações buscadas
+            str: JSON text returned by the site.
+
         Raises:
-            TJRSRateLimit: Erro de rate limit persistente
-            TJRSUnauthorized : Authorization inválido mesmo após refresh
-            TimeoutException: Timeout na requisição ao site
-            TJRSNetworkError: timeout/erro de rede para TJRS
-            TJRSUpstreamError: TJRS respondeu, mas veio quebrado (HTML, JSON inválido, 5xx persistente etc.)
+            TJRSRateLimit: Persistent rate limit.
+            TJRSUnauthorized: Authorization refused even after a refresh.
+            TJRSNetworkError: Timeout while querying TJRS.
+            TJRSUpstreamError: TJRS answered with something unusable (HTML, invalid
+                JSON, persistent 5xx and so on).
         """
 
         max_attempts = 4
         last_error: str | None = None
         rate_limit_hits = 0
-        # curl_cffi só aplica timeout em float ou tupla (connect, read); um
-        # httpx.Timeout seria ignorado e a requisição ficaria sem limite.
+        # curl_cffi only applies a float or a (connect, read) tuple; an
+        # httpx.Timeout would be ignored, leaving the request without a limit.
         timeout = (10.0, 20.0)
         timeout_hits = 0
         resp = None
         for attempt in range(max_attempts):
             try:
                 auth = await self.get_auth()
-                headers = {**self.headers_consulta, "Authorization": auth}
+                headers = {**self.request_headers, "Authorization": auth}
 
                 resp = await self.client.get(url, headers=headers, timeout=timeout)
                 text = resp.text or ""
 
-                # 401/403 -> refresh e tenta de novo
+                # 401/403 -> refresh and try again
                 if resp.status_code in (401, 403):
                     self._auth_value = None
                     self._auth_expires_at = 0
 
-                    self._bigints = None  # invalida cache
+                    self._bigints = None  # invalidate the cache
                     await self.get_big_ints(force_refresh=True)
 
                     auth = await self.get_auth(force_refresh=True)
@@ -273,24 +294,24 @@ class Crawler:
 
                     if resp.status_code in (401, 403):
                         raise TJRSUnauthorized(
-                            "Authorization inválido mesmo após refresh, tente novamente mais tarde."
+                            "Authorization still rejected after a refresh, try again later."
                         )
 
-                #  rate limit por status
+                # rate limit by status
                 if resp.status_code == 429:
                     rate_limit_hits += 1
                     last_error = "HTTP 429 Too Many Requests"
                     await self.sleep_backoff(attempt, base=2, cap=60)
                     continue
 
-                #  HTML (bloqueio/captcha)
+                # HTML (block page or captcha)
                 ctype = (resp.headers.get("Content-Type") or "").lower()
                 if "text/html" in ctype or text.lstrip().startswith("<"):
-                    last_error = "TJRS retornou HTML (não JSON)"
+                    last_error = "TJRS returned HTML instead of JSON"
                     await self.sleep_backoff(attempt, base=2, cap=10)
                     continue
 
-                # rate limit por payload
+                # rate limit inside the payload
                 is429, msg = self.is_rate_limited(text)
                 if is429:
                     rate_limit_hits += 1
@@ -304,27 +325,27 @@ class Crawler:
                     await self.sleep_backoff(attempt, base=2, cap=10)
                     continue
 
-                # 4xx (fora 401/403/429)
+                # 4xx (except 401/403/429)
                 if 400 <= resp.status_code < 500 and resp.status_code not in (
                     401,
                     403,
                     429,
                 ):
                     raise TJRSUpstreamError(
-                        message=f"TJRS retornou erro {resp.status_code}"
+                        message=f"TJRS returned error {resp.status_code}"
                     )
 
-                # resposta vazia
+                # empty response
                 if not text.strip():
-                    last_error = "Resposta vazia"
+                    last_error = "Empty response"
                     await self.sleep_backoff(attempt, base=2, cap=10)
                     continue
 
-                # JSON inválido/parcial
+                # invalid or partial JSON
                 try:
                     json.loads(text)
                 except Exception:
-                    last_error = "JSON inválido/parcial"
+                    last_error = "Invalid or partial JSON"
                     await self.sleep_backoff(attempt, base=2, cap=10)
                     continue
 
@@ -332,87 +353,83 @@ class Crawler:
 
             except TJRSUnauthorized:
                 logger.warning(
-                    f"Não autorizado no TJRS | url={url} | attempt={attempt+1}"
+                    f"Not authorized by TJRS | url={url} | attempt={attempt+1}"
                 )
                 raise
             except TJRSUpstreamError as e:
                 status = getattr(resp, "status_code", None)
-                logger.warning(f"Upstream 4xx TJRS | status={status} | detail={e}")
+                logger.warning(f"TJRS upstream 4xx | status={status} | detail={e}")
                 raise
             except (CurlTimeout, httpx.TimeoutException):
                 timeout_hits += 1
-                last_error = "Timeout consultando TJRS"
+                last_error = "Timeout while querying TJRS"
                 await self.sleep_backoff(attempt, base=2, cap=5)
                 continue
             except Exception as e:
-                last_error = f"Exceção inesperada: {type(e).__name__}: {e}"
+                last_error = f"Unexpected exception: {type(e).__name__}: {e}"
                 await self.sleep_backoff(attempt, base=2, cap=5)
                 continue
 
         if rate_limit_hits >= 1:
-            logger.warning(f"Rate limit TJRS | url={url} | hits={rate_limit_hits}")
-            raise TJRSRateLimit("Limite de chamadas atingido (TJRS).", retry_after=30)
+            logger.warning(f"TJRS rate limit | url={url} | hits={rate_limit_hits}")
+            raise TJRSRateLimit("Rate limit reached (TJRS).", retry_after=30)
         if timeout_hits >= 1:
             logger.warning(
-                f"Timeout TJRS | url={url} | hits={timeout_hits} | last_error={last_error}"
+                f"TJRS timeout | url={url} | hits={timeout_hits} | last_error={last_error}"
             )
-            raise TJRSNetworkError(last_error or "Timeout consultando TJRS")
+            raise TJRSNetworkError(last_error or "Timeout while querying TJRS")
 
         logger.warning(
-            f"Upstream inesperado TJRS | url={url} | last_error={last_error}"
+            f"Unexpected TJRS upstream response | url={url} | last_error={last_error}"
         )
         raise TJRSUpstreamError(
-            f"Falha ao consultar TJRS após {max_attempts} tentativas. Último erro: {last_error}"
+            f"Failed to query TJRS after {max_attempts} attempts. Last error: {last_error}"
         )
 
-    def extract_basic_data_partes(
+    def extract_basic_data_and_parties(
         self,
         basic_data_json: str,
     ) -> dict:
-        """
-        Extrai os dados básicos e as partes
-        de um processo retornado pelo TJRS.
+        """Extracts the basic data and the parties of a case returned by TJRS.
 
         Args:
-            basic_data_json:
-                JSON retornado pelo TJRS.
+            basic_data_json: JSON returned by TJRS.
 
         Returns:
-            Dicionário contendo os dados do processo.
-            Retorna {} quando nenhum processo é encontrado.
+            Dictionary with the case data, or {} when no case is found.
         """
 
         data_dict = json.loads(basic_data_json)
 
         items = data_dict.get("data") or []
 
-        # Nenhum processo encontrado
+        # No case found
         if not items:
             return {}
 
         basic = items[0]
 
-        partes = basic.get("partes", {}).get("parte", [])
+        parties = basic.get("partes", {}).get("parte", [])
 
-        partes_list = [
+        parties_list = [
             {
                 "descricaoTipo": p.get("descricaoTipo"),
                 "nome": p.get("nome"),
             }
-            for p in partes
+            for p in parties
         ]
 
-        processos_vinculados = [
+        linked_processes = [
             {
-                "numeroProcesso": pv.get("numeroCNJ"),
-                "numeroFormatado": pv.get("numeroCNJFormatado"),
-                "classe": pv.get("classeCNJ"),
-                "assunto": pv.get("assuntoCNJ"),
-                "comarca": pv.get("codigoComarca"),
-                "orgaoJulgador": pv.get("nomeOrgaoJulgador"),
-                "ultimaMovimentacao": pv.get("dataUltimaMovimentacao"),
+                "numeroProcesso": linked.get("numeroCNJ"),
+                "numeroFormatado": linked.get("numeroCNJFormatado"),
+                "classe": linked.get("classeCNJ"),
+                "assunto": linked.get("assuntoCNJ"),
+                "comarca": linked.get("codigoComarca"),
+                "orgaoJulgador": linked.get("nomeOrgaoJulgador"),
+                "ultimaMovimentacao": linked.get("dataUltimaMovimentacao"),
             }
-            for pv in basic.get(
+            for linked in basic.get(
                 "processosVinculados",
                 [],
             )
@@ -433,28 +450,30 @@ class Crawler:
             "segredoJustica": basic.get("segredoJustica"),
             "tipoProcesso": basic.get("tipoProcesso"),
             "orgaoJulgador": (basic.get("orgaoJulgador", {}).get("nome")),
-            "partes": partes_list,
-            "processosVinculados": (processos_vinculados),
+            "partes": parties_list,
+            "processosVinculados": (linked_processes),
         }
 
         return data
 
-    def extract_movimentos(self, movimentos_json: str) -> list[dict[str]]:
-        """Função que extrai dados movimentos do processo.
-        Args:
-            movimentos_json (json): Json com movimentos que vem do site
-        Returns:
-            movimentos_list (list): Lista de dicionarios contendo data e descrição dos movimentos
-        """
-        mov_dict = json.loads(movimentos_json)
-        movimentos = mov_dict.get("data") or []
+    def extract_movements(self, movements_json: str) -> list[dict[str]]:
+        """Extracts the movements of the case.
 
-        movimentos_list = [
+        Args:
+            movements_json (str): JSON with the movements returned by the site.
+
+        Returns:
+            list[dict]: Date and description of each movement.
+        """
+        movements_data = json.loads(movements_json)
+        movements = movements_data.get("data") or []
+
+        movements_list = [
             {
                 "data": m.get("data"),
                 "descricao": m.get("descricao"),
             }
-            for m in movimentos
+            for m in movements
         ]
 
-        return movimentos_list
+        return movements_list

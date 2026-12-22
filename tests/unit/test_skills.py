@@ -61,7 +61,7 @@ def test_load_skill():
     )
 
 
-def test_select_skill_consulta():
+def test_select_skill_lookup():
     result = select_skill_name(
         "Qual é a classe do processo?"
     )
@@ -72,7 +72,7 @@ def test_select_skill_consulta():
     )
 
 
-def test_select_skill_resumo():
+def test_select_skill_summary():
     result = select_skill_name(
         "Resuma esse processo."
     )
@@ -83,7 +83,7 @@ def test_select_skill_resumo():
     )
 
 
-def test_select_skill_movimentos():
+def test_select_skill_movements():
     result = select_skill_name(
         "Quais são as últimas movimentações?"
     )
