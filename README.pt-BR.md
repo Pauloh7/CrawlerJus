@@ -698,6 +698,7 @@ A aplicação possui exceções específicas para diferenciar problemas de entra
 | HTTP 429 | retry com backoff |
 | HTTP 5xx | erro de upstream |
 | HTML inesperado | erro de upstream |
+| Erro do tribunal dentro de um HTTP 200 | retry, depois erro de upstream (nunca "não encontrado") |
 | JSON inválido | erro de parsing |
 | Falha inesperada | HTTP 500 genérico com `request_id` |
 

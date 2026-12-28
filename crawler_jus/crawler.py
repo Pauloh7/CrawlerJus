@@ -17,6 +17,7 @@ from tenacity import (
 )
 
 from api.exceptions import (
+    ProcessNotFoundError,
     TJRSNetworkError,
     TJRSRateLimit,
     TJRSUnauthorized,
@@ -25,6 +26,10 @@ from api.exceptions import (
 from crawler_jus.util import find_obfuscate_and_extract_big_int
 
 logger = logging.getLogger()
+
+# How TJRS answers for a case that does not exist (read on Dec 27, 2026): HTTP 404,
+# {"data": null, "exceptionKey": 404, "messages": [NOT_FOUND_MESSAGE], "uri": ...}
+NOT_FOUND_MESSAGE = "Nenhum registro encontrado conforme os critérios selecionados."
 
 
 class Crawler:
@@ -113,6 +118,54 @@ class Crawler:
             return True, message
 
         return False, ""
+
+    @staticmethod
+    def is_not_found(text: str) -> bool:
+        """Checks whether TJRS says, in its own words, that the case does not exist.
+
+        Args:
+            text (str): Body of the response.
+
+        Returns:
+            bool: True only for the site's exact answer. A bare 404 is not enough:
+                a wrong address or a page that moved answers 404 too.
+        """
+        try:
+            payload = json.loads(text)
+        except ValueError:
+            return False
+
+        return (
+            isinstance(payload, dict)
+            and payload.get("exceptionKey") == 404
+            and payload.get("messages") == [NOT_FOUND_MESSAGE]
+            and not payload.get("data")
+        )
+
+    @staticmethod
+    def payload_error(payload: object) -> str | None:
+        """Says what is wrong with a response that came with HTTP 200.
+
+        Args:
+            payload (object): Decoded JSON.
+
+        Returns:
+            str | None: The problem, or None for a good answer: exceptionKey 0 and a
+                list in "data".
+        """
+        if not isinstance(payload, dict):
+            return f"TJRS returned a JSON {type(payload).__name__} instead of an object"
+
+        if payload.get("exceptionKey") != 0:
+            return (
+                f"TJRS reported exceptionKey {payload.get('exceptionKey')!r}: "
+                f"{payload.get('messages')}"
+            )
+
+        if not isinstance(payload.get("data"), list):
+            return "TJRS returned no list of data"
+
+        return None
 
     async def sleep_backoff(self, attempt: int, base: float = 0.5, cap: float = 30.0):
         """Waits a random time that grows with the number of attempts already made.
@@ -258,6 +311,7 @@ class Crawler:
         Raises:
             TJRSRateLimit: Persistent rate limit.
             TJRSUnauthorized: Authorization refused even after a refresh.
+            ProcessNotFoundError: TJRS says the case does not exist.
             TJRSNetworkError: Timeout while querying TJRS.
             TJRSUpstreamError: TJRS answered with something unusable (HTML, invalid
                 JSON, persistent 5xx and so on).
@@ -325,6 +379,10 @@ class Crawler:
                     await self.sleep_backoff(attempt, base=2, cap=10)
                     continue
 
+                # the case does not exist
+                if self.is_not_found(text):
+                    raise ProcessNotFoundError("TJRS has no record of this case.")
+
                 # 4xx (except 401/403/429)
                 if 400 <= resp.status_code < 500 and resp.status_code not in (
                     401,
@@ -343,14 +401,23 @@ class Crawler:
 
                 # invalid or partial JSON
                 try:
-                    json.loads(text)
+                    payload = json.loads(text)
                 except Exception:
                     last_error = "Invalid or partial JSON"
                     await self.sleep_backoff(attempt, base=2, cap=10)
                     continue
 
+                # an error inside a 200 response: never "no case" or "no movements"
+                error = self.payload_error(payload)
+                if error:
+                    last_error = error
+                    await self.sleep_backoff(attempt, base=2, cap=10)
+                    continue
+
                 return text
 
+            except ProcessNotFoundError:
+                raise
             except TJRSUnauthorized:
                 logger.warning(
                     f"Not authorized by TJRS | url={url} | attempt={attempt+1}"

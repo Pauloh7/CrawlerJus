@@ -205,6 +205,33 @@ class SearchService:
         # UPSTREAM ERRORS
         # --------------------------------------------------
 
+        if isinstance(
+            basic_data_response,
+            ProcessNotFoundError,
+        ):
+            logger.warning(
+                "process_not_found",
+                extra={
+                    "request_id": request_id,
+                    "npu": npu_digits20,
+                },
+            )
+
+            raise basic_data_response
+
+        if isinstance(
+            movements_response,
+            ProcessNotFoundError,
+        ) and not isinstance(
+            basic_data_response,
+            Exception,
+        ):
+            # The case exists, so this is a contradiction, not an answer.
+            raise TJRSUpstreamError(
+                "TJRS found the case but "
+                "not its movements."
+            )
+
         for response in (
             basic_data_response,
             movements_response,
