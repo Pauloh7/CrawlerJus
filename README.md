@@ -29,6 +29,8 @@ The constants live in a bundle whose file name can change, so they are not copie
 | The function is no longer found in the bundle | Fails with an explicit error; it does not guess the constants |
 | 429, as a status or inside a 200 response | Retries with exponential backoff and jitter |
 | HTML where JSON was expected, an empty body or broken JSON | Counts as a failed attempt, never as "case not found" |
+| An error inside a 200 response, or no list of data | Counts as a failed attempt, never as "case not found" or "no movements" |
+| 404 with the court's own "no record found" message | "Case not found". Any other 404 is an error |
 | 5xx or timeout | Retries, then returns a specific error |
 
 The token is cached for 5 minutes behind an async lock, so concurrent requests do not solve the same challenge twice. Requests go out through `curl_cffi`, impersonating Chrome.
